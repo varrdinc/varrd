@@ -30,5 +30,8 @@ jobs:
       - name: Upload sends the bytes on disk, unchanged (local stand-in server)
         run: python tests/test_upload_local.py
 
+      - name: Cookies are kept between calls (local stand-in for two server tasks)
+        run: python tests/test_session_local.py
+
       - name: Check it against the live server
         run: python tests/test_live_server.py

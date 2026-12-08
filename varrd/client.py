@@ -103,6 +103,10 @@ class VARRD:
         self._mcp_session_id: str | None = None
         self._req_id = 0
         self._initialized = False
+        # One HTTP session for the life of the client, so cookies are kept. The server holds a research
+        # conversation in ONE of its tasks and its load balancer says which by a cookie; a client that
+        # drops the cookie has its next turn sent to any task, and the others answer "Session not found".
+        self._http = requests.Session()
 
     # ------------------------------------------------------------------
     # Public API — free tools
@@ -382,7 +386,7 @@ class VARRD:
                     digest.update(chunk)
                     size += len(chunk)
             with p.open("rb") as f:
-                r = requests.put(
+                r = self._http.put(
                     link.rstrip("/") + "/" + quote(p.name),
                     data=f,
                     headers={"Content-Type": "application/octet-stream", "Content-Length": str(size)},
@@ -478,7 +482,7 @@ class VARRD:
             if self._mcp_session_id:
                 headers["Mcp-Session-Id"] = self._mcp_session_id
 
-            r = requests.post(
+            r = self._http.post(
                 f"{self._base_url}/mcp",
                 json=body,
                 headers=headers,
@@ -685,7 +689,7 @@ class VARRD:
                 headers = {"Authorization": f"Bearer {token}"}
                 if self._mcp_session_id:
                     headers["Mcp-Session-Id"] = self._mcp_session_id
-                requests.delete(
+                self._http.delete(
                     f"{self._base_url}/mcp",
                     headers=headers,
                     timeout=10,

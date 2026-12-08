@@ -198,7 +198,8 @@ def display_research(result: ResearchResult):
     if ctx.has_edge is True:
         print(f"\n  {GREEN}{BOLD}Edge found!{RESET} "
               f"Verdict: {ctx.edge_verdict or '?'}")
-    elif ctx.has_edge is False:
+    elif ctx.has_edge is False and (ctx.edge_verdict or ctx.workflow_state in ("tested", "optimized")):
+        # has_edge is False from the first turn; it is a verdict only once a test has run
         print(f"\n  {RED}No edge found.{RESET}")
 
     if ctx.next_actions:
