@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.varrdinc/varrd",
   "title": "VARRD — Statistically Validated Trading Edges + AI Research Engine",
-  "description": "Test any trading idea on real US stock, ETF and crypto data with honest statistics. Full audit trail.",
+  "description": "Test trading ideas on real US stock, ETF and crypto data with honest statistics. Full audit trail.",
   "version": "1.1.0",
   "websiteUrl": "https://www.varrd.com",
   "icons": [
