@@ -20,9 +20,6 @@ Usage:
     r = v.research("When RSI drops below 25 on SPY, is there a bounce?")
     r = v.research("test it", session_id=r.session_id)
 
-    # Autonomous discovery (charged for what the run cost)
-    d = v.discover("mean reversion on large-cap stocks")
-
     # This account's own trading record (free; the plan must include Risk)
     v.upload(["fills_2026.csv"])         # bytes sent unchanged, sha256 checked
     v.risk()                             # what is held, then "habits", "brief", ...
@@ -44,7 +41,6 @@ from varrd.auth import get_token, save_credentials
 from varrd.models import (
     BalanceResult,
     BuyCreditsResult,
-    DiscoverResult,
     EdgesResult,
     HypothesisDetail,
     ResetResult,
@@ -295,42 +291,6 @@ class VARRD:
             args["session_id"] = session_id
         data = self._call_tool("varrd_ai", args)
         return ResearchResult.model_validate(data)
-
-    def discover(
-        self,
-        topic: str,
-        markets: list[str] | None = None,
-        test_type: str = "event_study",
-        search_mode: str = "focused",
-        asset_classes: list[str] | None = None,
-    ) -> DiscoverResult:
-        """Launch autonomous research — VARRD discovers and tests an edge.
-
-        Give it a topic and it handles everything: generates a hypothesis,
-        loads data, charts, runs statistical tests, and gets trade setup
-        if an edge is found. Each call tests ONE hypothesis.
-
-        Args:
-            topic: Research topic (e.g. 'momentum on semiconductors').
-            markets: Focus markets (e.g. ['SPY', 'QQQ']). Omit for auto.
-            test_type: 'event_study', 'backtest', or 'both'.
-            search_mode: 'focused' (stay close) or 'explore' (creative).
-            asset_classes: Limit to 'crypto', 'equities'.
-
-        Returns:
-            DiscoverResult with edge verdict and trade setup.
-        """
-        args: dict[str, Any] = {"topic": topic}
-        if markets:
-            args["markets"] = markets
-        if test_type != "event_study":
-            args["test_type"] = test_type
-        if search_mode != "focused":
-            args["search_mode"] = search_mode
-        if asset_classes:
-            args["asset_classes"] = asset_classes
-        data = self._call_tool("autonomous_varrd_ai", args)
-        return DiscoverResult.model_validate(data)
 
     def briefing(self) -> "BriefingResult":
         """Get a personalized market news briefing based on your own edges.

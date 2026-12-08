@@ -124,25 +124,6 @@ class ResearchResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Discover (autonomous_research)
-# ---------------------------------------------------------------------------
-
-class DiscoverResult(BaseModel):
-    hypothesis_id: str | None = None
-    name: str = ""
-    market: str = ""
-    has_edge: bool | None = None
-    edge_verdict: str = ""
-    direction: str = ""
-    win_rate: float | None = None
-    sharpe: float | None = None
-    trade_setup: TradeSetup | None = None
-    text: str = ""
-    widgets: list[dict[str, Any]] = Field(default_factory=list)
-    token_usage: TokenUsage = Field(default_factory=TokenUsage)
-
-
-# ---------------------------------------------------------------------------
 # Balance
 # ---------------------------------------------------------------------------
 

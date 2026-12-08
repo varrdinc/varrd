@@ -114,7 +114,7 @@ def _run(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
                           text=True, encoding="utf-8", errors="replace", env=env, timeout=180)
 
 
-COMMANDS = ["balance", "edges", "upload", "risk", "data", "search", "research", "discover", "hypothesis",
+COMMANDS = ["balance", "edges", "upload", "risk", "data", "search", "research", "hypothesis",
             "buy-credits", "reset", "auth", "briefing", "agent-instructions", "mcp"]
 
 
@@ -124,8 +124,9 @@ def test_every_command_exists_and_explains_itself():
         assert done.returncode == 0, f"`varrd {cmd} --help` failed: {done.stderr[-300:]}"
 
 
-def test_the_removed_scan_command_is_really_gone():
+def test_the_removed_commands_are_really_gone():
     assert _run(["scan"]).returncode != 0
+    assert _run(["discover", "anything"]).returncode != 0   # the server stopped offering it on 8 December 2026
 
 
 def test_the_stdio_server_speaks_mcp_properly():

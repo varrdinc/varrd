@@ -8,7 +8,6 @@ import sys
 from varrd.models import (
     BalanceResult,
     BriefingResult,
-    DiscoverResult,
     EdgesResult,
     HypothesisDetail,
     ResearchResult,
@@ -206,35 +205,6 @@ def display_research(result: ResearchResult):
         print(f"\n  {YELLOW}Next actions:{RESET}")
         for action in ctx.next_actions:
             print(f"    - {action}")
-
-
-def display_discover(result: DiscoverResult):
-    name = _safe(result.name or "Unnamed")
-    edge = f"{GREEN}{BOLD}EDGE{RESET}" if result.has_edge else f"{RED}no edge{RESET}"
-
-    print(f"  {BOLD}{name}{RESET} [{result.market}] {edge}")
-    if result.edge_verdict:
-        print(f"  Verdict: {result.edge_verdict}")
-    if result.direction:
-        print(f"  Direction: {result.direction}")
-
-    stats = []
-    if result.win_rate is not None:
-        stats.append(f"WR={_pct(result.win_rate)}")
-    if result.sharpe is not None:
-        stats.append(f"Sharpe={result.sharpe:.2f}")
-    if stats:
-        print(f"  {' | '.join(stats)}")
-
-    if result.trade_setup:
-        ts = result.trade_setup
-        print(f"\n  {GREEN}Trade Setup:{RESET}")
-        print(f"    Entry: {_dollar(ts.entry_price)}  "
-              f"SL: {_dollar(ts.stop_loss)}  "
-              f"TP: {_dollar(ts.take_profit)}")
-
-    if result.text:
-        print(f"\n  {DIM}{_safe(result.text[:500])}{RESET}")
 
 
 def display_edges(result: EdgesResult):
