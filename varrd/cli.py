@@ -210,13 +210,28 @@ def cmd_buy_credits(args):
         _handle_error(e)
 
 
+# What `varrd research` says next on the user's behalf, by the label the server's `context.step` begins with.
+# Only steps with ONE obvious next move are here. At any other step (a choice between setups, a duplicate of a
+# saved idea, a question back to the user) the loop stops and shows how to answer, because guessing spends credit.
+NEXT_SAY = {
+    "PATTERN READY": "Continue",
+    "VALIDATION": "Test it",
+    "TESTING": "Continue",
+    "EVENT STUDY COMPLETE": "Show me the trade setup",
+    "RESULTS": "Show me the trade setup",
+    "BACKTEST COMPLETE": "Optimize the stop loss and take profit",
+}
+
+
 def cmd_research(args):
-    """Multi-turn research — follows next_actions automatically."""
+    """Multi-turn research: idea -> chart -> test -> trade setup, stopping when a person has to choose."""
     try:
         v = _client(args)
         message = args.idea
-        session_id = None
+        session_id = getattr(args, "session", None)
         max_turns = getattr(args, "max_turns", 15)
+        asked_setup = False
+        why = "turn limit reached"
 
         for turn in range(1, max_turns + 1):
             print(f"\n  {BOLD}--- Turn {turn} ---{RESET}")
@@ -227,30 +242,25 @@ def cmd_research(args):
             display_research(result)
 
             ctx = result.context
+            label = (ctx.step or "").split(" - ")[0].strip()
+            if any(w.get("type") == "trade_setup" for w in result.widgets):
+                why = "trade setup shown"
+                break
+            say = NEXT_SAY.get(label)
+            if say == "Show me the trade setup":
+                if ctx.has_edge is not True or asked_setup:
+                    why = "tested"
+                    break
+                asked_setup = True
+            if not say:
+                why = "tested: no edge" if label == "NO EDGE" else "optimized" if label == "OPTIMIZED" else "your answer is needed"
+                break
+            message = say
 
-            # Terminal states
-            if ctx.has_edge is True:
-                if "trade setup" not in message.lower() and turn < max_turns:
-                    message = "Show me the trade setup"
-                    continue
-                break
-            elif ctx.has_edge is False and ctx.workflow_state in ("tested", "optimized"):
-                break
-
-            # Follow next_actions
-            if ctx.next_actions:
-                message = ctx.next_actions[0]
-                print(f"\n  {YELLOW}Next: {message[:80]}{RESET}")
-            elif ctx.workflow_state in ("tested", "optimized"):
-                break
-            elif ctx.workflow_state in ("charted", "approved"):
-                message = "Test it"
-            elif ctx.workflow_state == "researching":
-                message = "Continue"
-            else:
-                break
-
-        print(f"\n  {GREEN}Research complete ({turn} turns){RESET}")
+        done = why != "your answer is needed"
+        print(f"\n  {GREEN if done else YELLOW}{'Research complete' if done else 'Stopped'} ({turn} turns): {why}{RESET}")
+        if session_id:
+            print(f"  {DIM}Continue this session: varrd research \"<your reply>\" --session {session_id}{RESET}")
 
     except Exception as e:
         _handle_error(e)
@@ -435,6 +445,7 @@ def main():
     p_res = sub.add_parser("research", help="Multi-turn research session")
     p_res.add_argument("idea", help="Trading idea or research question")
     p_res.add_argument("--max-turns", type=int, default=15, help="Max conversation turns")
+    p_res.add_argument("--session", help="Continue an earlier session: the id a previous run printed")
 
     # discover
     p_disc = sub.add_parser("discover", help="Autonomous edge discovery")

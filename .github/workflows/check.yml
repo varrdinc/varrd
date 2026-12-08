@@ -33,5 +33,8 @@ jobs:
       - name: Cookies are kept between calls (local stand-in for two server tasks)
         run: python tests/test_session_local.py
 
+      - name: The research loop stops when a person has to choose (scripted answers)
+        run: python tests/test_research_loop_local.py
+
       - name: Check it against the live server
         run: python tests/test_live_server.py

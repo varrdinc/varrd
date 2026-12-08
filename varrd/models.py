@@ -88,7 +88,9 @@ class HypothesisDetail(BaseModel):
 # ---------------------------------------------------------------------------
 
 class ResearchContext(BaseModel):
-    workflow_state: str | None = None
+    step: str | None = None            # where the workflow stands, e.g. "VALIDATION - Pattern charted. ..."
+    recommendation: str | None = None
+    workflow_state: str | None = None  # not sent by the server today; kept so older answers still parse
     direction: str | None = None
     signal_count: int | None = None
     k: int | None = Field(None, alias="K")
