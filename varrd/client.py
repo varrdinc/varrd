@@ -147,7 +147,7 @@ class VARRD:
             status: Filter: 'firing', 'pending', 'active'.
             direction: Filter: 'LONG' or 'SHORT'.
             timeframe: Filter: '60min', '120min', '240min', '480min', 'daily', 'weekly'.
-            asset_class: Filter: 'equities', 'crypto', 'futures'.
+            asset_class: Filter: 'equities', 'crypto'.
             section: Drill-down at depth=2:
                 setup_code, horizons, analytics, occurrences, view.
 
@@ -272,7 +272,7 @@ class VARRD:
         session_id to continue the conversation.
 
         Typical flow:
-            r = v.research("When RSI < 25 on ES, is there a bounce?")
+            r = v.research("When RSI < 25 on SPY, is there a bounce?")
             r = v.research("test it", session_id=r.session_id)
             r = v.research("show me the trade setup", session_id=r.session_id)
 
@@ -307,11 +307,11 @@ class VARRD:
         if an edge is found. Each call tests ONE hypothesis.
 
         Args:
-            topic: Research topic (e.g. 'momentum on grains').
-            markets: Focus markets (e.g. ['ES', 'NQ']). Omit for auto.
+            topic: Research topic (e.g. 'momentum on semiconductors').
+            markets: Focus markets (e.g. ['SPY', 'QQQ']). Omit for auto.
             test_type: 'event_study', 'backtest', or 'both'.
             search_mode: 'focused' (stay close) or 'explore' (creative).
-            asset_classes: Limit to 'crypto', 'futures', 'equities'.
+            asset_classes: Limit to 'crypto', 'equities'.
 
         Returns:
             DiscoverResult with edge verdict and trade setup.

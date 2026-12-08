@@ -404,8 +404,8 @@ def main():
     p_edges.add_argument("--status", choices=["firing", "pending", "active"], help="Filter by status")
     p_edges.add_argument("--direction", choices=["LONG", "SHORT"], help="Filter by direction")
     p_edges.add_argument("--timeframe", help="Filter by timeframe (60min, 240min, daily, weekly, ...)")
-    p_edges.add_argument("--asset-class", dest="asset_class", choices=["equities", "crypto", "futures"],
-                         help="Filter by asset class")
+    p_edges.add_argument("--asset-class", dest="asset_class",
+                         help="Filter by asset class: equities or crypto")
     p_edges.add_argument("--section", choices=["setup_code", "horizons", "analytics", "occurrences", "view"],
                          help="Drill into one section at depth 2")
 
@@ -443,7 +443,7 @@ def main():
     p_disc.add_argument("--test-type", choices=["event_study", "backtest", "both"], default="event_study")
     p_disc.add_argument("--mode", choices=["focused", "explore"], default="focused")
     p_disc.add_argument("--asset-classes", dest="asset_classes", nargs="+",
-                        choices=["equities", "crypto", "futures"], help="Limit to these asset classes")
+                        help="Limit to these asset classes: equities, crypto")
 
     # hypothesis
     p_hyp = sub.add_parser("hypothesis", help="Get full details for a strategy")
