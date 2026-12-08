@@ -1,0 +1,73 @@
+name: Publish to the MCP Registry
+
+# Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io) as io.github.varrdinc/varrd.
+# Sign-in is GitHub's own identity for this repo (OIDC): no token or secret is stored anywhere.
+# Why it exists: on 8 December 2026 the registry still listed the server under the old personal name at 1.0.5, because
+# publishing was a step done by hand on someone's computer and the move to the org was never published.
+# The steps are the registry's own example (docs/modelcontextprotocol-io/github-actions.mdx, OIDC), with the publisher
+# pinned to a release and its signature verified before it runs.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml   # never list a server the package no longer matches
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # the OIDC sign-in to the registry
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: server.json names this org and the live endpoint
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          d = json.load(open("server.json", encoding="utf-8"))
+          problems = []
+          if d.get("name") != "io.github.varrdinc/varrd":
+              problems.append(f"name is {d.get('name')!r}")
+          if [r.get("url") for r in d.get("remotes", [])] != ["https://app.varrd.com/mcp"]:
+              problems.append(f"remotes are {d.get('remotes')!r}")
+          if len(d.get("description", "")) > 100:
+              problems.append(f"description is {len(d['description'])} characters; the registry takes 100")
+          print("server.json:", d.get("name"), d.get("version"))
+          sys.exit("; ".join(problems) if problems else 0)
+          EOF
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Sign in to the MCP Registry as this repo
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json
+        run: ./mcp-publisher publish
