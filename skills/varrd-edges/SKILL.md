@@ -11,7 +11,7 @@ metadata: {"openclaw": {"requires": {"bins": ["varrd"]}, "emoji": "📈"}}
 
 ## What this does
 
-When an idea tested with `varrd research` or `varrd discover` survives validation, it becomes one of the account's edges and is watched against live market data around the clock. This skill shows which of those edges are firing, their trade levels, and the full methodology behind each.
+When an idea tested with `varrd research` survives validation, it becomes one of the account's edges and is watched against live market data around the clock. This skill shows which of those edges are firing, their trade levels, and the full methodology behind each.
 
 These are the account's **own** edges. A new account has none yet: an empty answer is not an error. Test an idea first (see the varrd-research skill).
 

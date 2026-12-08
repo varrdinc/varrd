@@ -23,7 +23,7 @@ Returns the current credit balance in cents, whether billing enforcement is enab
 
 ## When to Check
 
-- Before running `varrd research` or `varrd discover` (these cost credits)
+- Before running `varrd research` (it costs credits)
 - After getting a "credits depleted" error
 - `varrd edges`, `varrd upload`, `varrd risk`, `varrd search`, `varrd hypothesis`, and `varrd reset` are free — no need to check first
 
@@ -34,7 +34,7 @@ Use is charged for what it cost (the model's usage, no surcharge). Nothing has a
 | Operation | Cost |
 |-----------|------|
 | edges, upload, risk, data, search, hypothesis, balance, reset | Free |
-| research, discover, briefing | What the run cost: cents for a short question, more for a long test |
+| research, briefing | What the run cost: cents for a short question, more for a long test |
 
 ## If Credits Are Low
 

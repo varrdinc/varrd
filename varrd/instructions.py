@@ -24,11 +24,7 @@ YOUR COMMANDS:
      varrd research "What happens to GLD when silver ETFs make 100-day new lows?"
      varrd research "Use the ELROND council on QQQ"
 
-2. varrd discover "<topic>" [--mode explore] [--markets SPY QQQ]
-   Fully autonomous. VARRD generates a hypothesis, loads data, charts,
-   tests, and gets a trade setup if an edge is found. One call, one result.
-
-3. varrd edges [--depth 0|1|2] [--edge-id ID] [--market SPY] [--status firing]
+2. varrd edges [--depth 0|1|2] [--edge-id ID] [--market SPY] [--status firing]
                [--direction LONG|SHORT] [--timeframe daily] [--asset-class equities]
    THIS ACCOUNT'S OWN validated edges, live. Free at every depth.
      depth=0: which markets are firing, pending or in a trade
@@ -37,7 +33,7 @@ YOUR COMMANDS:
    A new account has no edges yet. That is an empty answer, not an error:
    test an idea with research first.
 
-4. varrd upload <file> [<file> ...]
+3. varrd upload <file> [<file> ...]
    Add the user's trade files (broker exports, statements, any layout) to
    their own record. The file's bytes are sent unchanged; the reply gives the
    byte count and sha256 the server received and whether they match the file
@@ -45,33 +41,33 @@ YOUR COMMANDS:
    the file. Needs a signed-up account whose plan includes Risk; otherwise the
    server says why in one sentence.
 
-5. varrd risk [overview|profile|habits|habit|themes|decisions|sides|brief|alerts|upload_status]
+4. varrd risk [overview|profile|habits|habit|themes|decisions|sides|brief|alerts|upload_status]
               [--habit <id or title>] [--job-id <id>]
    Read the user's own Risk and trading record. Start with overview.
    After an upload: varrd risk upload_status --job-id <id from the receipt>
 
-6. varrd data "<one SELECT or WITH statement>"
+5. varrd data "<one SELECT or WITH statement>"
    One read-only SQL query over the user's own trades.
    See a table's columns with: SELECT * FROM <table> LIMIT 1
 
-7. varrd briefing
+6. varrd briefing
    Market news tied to this account's own edges. Requires 5+ strong edges.
 
-8. varrd search "<query>" [--market SPY] [--limit 10]
+7. varrd search "<query>" [--market SPY] [--limit 10]
    Find saved strategies by keyword or natural language.
 
-9. varrd hypothesis <id>
+8. varrd hypothesis <id>
    Full details for one of this account's strategies.
 
-10. varrd balance
+9. varrd balance
     Credit balance. Free. Also detects a completed payment.
 
-11. varrd buy-credits [--amount 500] [--method card|crypto]
+10. varrd buy-credits [--amount 500] [--method card|crypto]
     Returns a card checkout link for the user to open (default), or a USDC
     deposit address on Base (--method crypto, then --confirm <payment_intent_id>).
     Calling it pays nothing by itself. Ask the user before any payment.
 
-12. varrd reset <session_id>
+11. varrd reset <session_id>
     Reset a stuck research session. Free.
 
 EDGE STATUSES:
@@ -99,7 +95,7 @@ CREDITS & PAYMENT:
   Nothing has a set price: a short question costs cents, a long test more.
   FREE: edges (every depth), upload, risk, data, search, hypothesis,
   balance, buy-credits, reset.
-  CHARGED: research, discover, briefing.
+  CHARGED: research, briefing.
   A signed-up account gets $2.00 of free credit. An agent that has never
   been linked to an account starts at $0: research will say credits are
   needed. Run varrd balance to see where the account stands.

@@ -63,7 +63,7 @@ Works with Claude, Cursor, OpenBB, or any MCP client. Connecting and listing the
 - **Remote MCP server:** `https://app.varrd.com/mcp` (Streamable HTTP). The server's own instructions and `tools/list` are the source of truth and are always current.
 - **Start with** `varrd_ai`: describe a trading idea in plain language. Each reply carries `context.next_actions` (what to say next) and `context.has_edge`; stop when `has_edge` is true or false. "No edge" is a valid result.
 - **No MCP?** `pip install varrd`, then `varrd agent-instructions` prints the full guide. `varrd mcp` is a local stdio server for clients that launch a command.
-- **Skills:** [`skills/`](skills/) holds one `SKILL.md` per job: [research](skills/varrd-research/SKILL.md), [discover](skills/varrd-discover/SKILL.md), [edges](skills/varrd-edges/SKILL.md), [upload](skills/varrd-upload/SKILL.md), [search](skills/varrd-search/SKILL.md), [hypothesis](skills/varrd-hypothesis/SKILL.md), [balance](skills/varrd-balance/SKILL.md), [reset](skills/varrd-reset/SKILL.md).
+- **Skills:** [`skills/`](skills/) holds one `SKILL.md` per job: [research](skills/varrd-research/SKILL.md), [edges](skills/varrd-edges/SKILL.md), [upload](skills/varrd-upload/SKILL.md), [search](skills/varrd-search/SKILL.md), [hypothesis](skills/varrd-hypothesis/SKILL.md), [balance](skills/varrd-balance/SKILL.md), [reset](skills/varrd-reset/SKILL.md).
 - **Money:** research is charged for what it cost (the model's usage, no surcharge). An agent never linked to an account starts at $0; a signed-up account gets $2 of free credit. Never pay on a user's behalf without asking them.
 - **A user's trade files:** send the file's bytes unchanged with `varrd upload` (or the link `upload_trading_data` returns). Never retype or summarize a file on its way in.
 
@@ -185,9 +185,6 @@ r = v.research("When RSI drops below 25 on SPY, is there a bounce?")
 r = v.research("test it", session_id=r.session_id)
 print(r.context.edge_verdict)  # "STRONG EDGE" / "NO EDGE"
 
-# Autonomous discovery
-result = v.discover("mean reversion on tech stocks")
-
 # Your own validated edges, live (free)
 edges = v.edges()                              # which markets are firing
 edges = v.edges(depth=1)                       # stats + trade levels
@@ -203,7 +200,6 @@ print(v.risk("habits"))
 
 ```bash
 varrd research "Does buying SPY after 3 down days work?"
-varrd discover "momentum on semiconductors"
 varrd edges                                    # your edges: which markets are firing
 varrd edges --depth 2 --edge-id abc123         # full audit trail
 varrd upload fills_2026.csv                    # add your trade files, bytes unchanged
@@ -247,7 +243,6 @@ Every question becomes a hypothesis, gets charted with real data, statistically 
 | Tool | What it does |
 |------|-------------|
 | `varrd_ai` | Multi-turn research — test any trading idea |
-| `autonomous_varrd_ai` | Autonomous discovery — VARRD finds edges for you |
 | `varrd_edges` | Your own validated edges, live, with filters |
 | `upload_trading_data` | Add your trade files to your own record, bytes unchanged |
 | `my_risk` | Your own Risk and trading record: habits, brief, alerts |
@@ -270,7 +265,7 @@ Use is charged for what it cost — the model's usage, with no surcharge. Nothin
 | What | Cost |
 |------|------|
 | Your edges (every depth), your trading record, search, balance | Free |
-| Research and autonomous discovery | What the run cost |
+| Research | What the run cost |
 | Starter plan | $50/month, adds $20 of credit each month |
 | Pro plan | $300/month, adds $100 of credit each month |
 

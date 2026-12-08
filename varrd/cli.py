@@ -3,7 +3,6 @@
 Usage:
     varrd edges [--depth 0|1|2] [--status firing]
     varrd research "When RSI drops below 25 on SPY, is there a bounce?"
-    varrd discover "mean reversion on large-cap stocks" [--mode explore]
     varrd upload fills.csv [more files ...]
     varrd risk [overview|habits|brief|...]
     varrd data "SELECT * FROM trades LIMIT 5"
@@ -31,7 +30,6 @@ from varrd.client import VARRD, AuthError, PaymentRequired, RateLimited, VARRDEr
 from varrd.display import (
     display_balance,
     display_briefing,
-    display_discover,
     display_edges,
     display_hypothesis,
     display_research,
@@ -266,21 +264,6 @@ def cmd_research(args):
         _handle_error(e)
 
 
-def cmd_discover(args):
-    try:
-        v = _client(args)
-        result = v.discover(
-            topic=args.topic,
-            markets=getattr(args, "markets", None),
-            test_type=getattr(args, "test_type", "event_study"),
-            search_mode=getattr(args, "mode", "focused"),
-            asset_classes=getattr(args, "asset_classes", None),
-        )
-        display_discover(result)
-    except Exception as e:
-        _handle_error(e)
-
-
 def cmd_briefing(args):
     try:
         v = _client(args)
@@ -330,12 +313,10 @@ def _print_welcome():
     varrd research "RSI < 25 on SPY"    Test your own trading idea
     varrd edges                         Your validated edges: what is firing (free)
     varrd edges --depth 1               Direction, stats + trade levels (free)
-    varrd discover "mean reversion"     Let VARRD find edges for you
     varrd upload fills.csv              Add your trade files to your own record
 
   {BOLD}Commands:{RESET}
     research <idea>        Multi-turn research (auto-follows workflow)
-    discover <topic>       Autonomous edge discovery
     edges                  Your own validated edges, live
     upload <file> ...      Add trade files to your own record (bytes unchanged)
     risk [what]            Your own Risk and trading record
@@ -447,15 +428,6 @@ def main():
     p_res.add_argument("--max-turns", type=int, default=15, help="Max conversation turns")
     p_res.add_argument("--session", help="Continue an earlier session: the id a previous run printed")
 
-    # discover
-    p_disc = sub.add_parser("discover", help="Autonomous edge discovery")
-    p_disc.add_argument("topic", help="Research topic")
-    p_disc.add_argument("--markets", nargs="+", help="Focus markets")
-    p_disc.add_argument("--test-type", choices=["event_study", "backtest", "both"], default="event_study")
-    p_disc.add_argument("--mode", choices=["focused", "explore"], default="focused")
-    p_disc.add_argument("--asset-classes", dest="asset_classes", nargs="+",
-                        help="Limit to these asset classes: equities, crypto")
-
     # hypothesis
     p_hyp = sub.add_parser("hypothesis", help="Get full details for a strategy")
     p_hyp.add_argument("id", help="Hypothesis ID")
@@ -516,7 +488,6 @@ def main():
         "data": cmd_data,
         "search": cmd_search,
         "research": cmd_research,
-        "discover": cmd_discover,
         "hypothesis": cmd_hypothesis,
         "reset": cmd_reset,
         "auth": cmd_auth,
