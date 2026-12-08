@@ -45,10 +45,28 @@ jobs:
           sys.exit("; ".join(problems) if problems else 0)
           EOF
 
+      # A package release does not always change the listing. The registry refuses a version it already has
+      # (8 December 2026: the v0.5.1 release failed here on "cannot publish duplicate version"), so ask first
+      # and skip the publish when this exact name and version is already listed.
+      - name: Is this version already listed?
+        id: listed
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, urllib.parse, urllib.request
+          d = json.load(open("server.json", encoding="utf-8"))
+          url = "https://registry.modelcontextprotocol.io/v0/servers?search=" + urllib.parse.quote(d["name"])
+          got = json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "registry-publish-check"}), timeout=60))
+          have = {(s.get("server", s).get("name"), s.get("server", s).get("version")) for s in got.get("servers", [])}
+          print("already=" + ("yes" if (d["name"], d["version"]) in have else "no"))
+          EOF
+          cat "$GITHUB_OUTPUT" | tail -1
+
       - name: Install cosign
+        if: steps.listed.outputs.already == 'no'
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
 
       - name: Download and verify mcp-publisher
+        if: steps.listed.outputs.already == 'no'
         run: |
           set -euo pipefail
           os="$(uname -s | tr '[:upper:]' '[:lower:]')"
@@ -67,7 +85,9 @@ jobs:
           rm -f "$archive" "$archive.sigstore.json"
 
       - name: Sign in to the MCP Registry as this repo
+        if: steps.listed.outputs.already == 'no'
         run: ./mcp-publisher login github-oidc
 
       - name: Publish server.json
+        if: steps.listed.outputs.already == 'no'
         run: ./mcp-publisher publish
