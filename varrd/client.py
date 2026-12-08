@@ -329,7 +329,7 @@ class VARRD:
         return DiscoverResult.model_validate(data)
 
     def briefing(self) -> "BriefingResult":
-        """Get a personalized market news briefing based on your edge library.
+        """Get a personalized market news briefing based on your own edges.
 
         Profiles your validated strategies, searches today's news for the
         instruments you trade, and writes a digest connecting each headline

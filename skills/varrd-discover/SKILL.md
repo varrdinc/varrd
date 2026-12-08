@@ -56,18 +56,18 @@ The result includes:
 - **Edge verdict:** STRONG EDGE / MARGINAL / NO EDGE
 - **Statistics:** Win rate, Sharpe ratio, signal count
 - **Trade setup** (if edge found): exact entry, stop-loss, take-profit prices
-- **Hypothesis ID:** saved to your library for later scanning
+- **Hypothesis ID:** saved to your account
 
 ## Tips
 
 - Use `--mode explore` for more creative, tangential ideas
 - Each call takes 30-120 seconds — it's running the full pipeline
 - Run in a loop to test many hypotheses: `for topic in "momentum" "mean reversion" "breakouts"; do varrd discover "$topic"; done`
-- All validated hypotheses are saved — use `varrd scan` later to see what's firing
+- All validated hypotheses are saved — use `varrd edges` later to see what's firing
 
 ## Cost
 
-~20-30 cents per discovery call.
+Charged for what the run cost (the model's usage, no surcharge). Check with `varrd balance`.
 
 ## Python SDK Equivalent
 

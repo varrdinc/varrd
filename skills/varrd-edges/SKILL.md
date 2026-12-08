@@ -1,46 +1,38 @@
 ---
 name: varrd-edges
-description: Browse VARRD's validated edge library — see which edges are firing right now, get stats and trade levels, or drill into the full methodology and performance of any edge.
-version: 1.0.0
+description: See this account's own validated trading edges, live — which are firing right now, with stats and trade levels, or the full methodology and performance of any one of them. Free.
+version: 1.1.0
 tools: ["Bash"]
 homepage: https://varrd.com
 metadata: {"openclaw": {"requires": {"bins": ["varrd"]}, "emoji": "📈"}}
 ---
 
-# VARRD Edges — Browse the Validated Edge Library
+# VARRD Edges — This Account's Validated Edges, Live
 
 ## What this does
 
-VARRD maintains a library of statistically validated trading edges running 24/7 against live market data. This skill lets you browse which edges are firing, get trade levels, and drill into the full methodology.
+When an idea tested with `varrd research` or `varrd discover` survives validation, it becomes one of the account's edges and is watched against live market data around the clock. This skill shows which of those edges are firing, their trade levels, and the full methodology behind each.
 
-## Three tiers
+These are the account's **own** edges. A new account has none yet: an empty answer is not an error. Test an idea first (see the varrd-research skill).
 
-### Free — which markets are firing
+## Three depths, all free
+
 ```bash
-varrd edges
+varrd edges                              # markets and status: firing, pending, in a trade
+varrd edges --depth 1                    # direction, win rate, EV, stops, entry date, hold period
+varrd edges --depth 2 --edge-id <id>     # full audit trail for one edge
 ```
-Shows markets and status. No direction, no stats, no trade levels.
 
-### $0.50 — 15-minute snapshot with stats + trade levels
-```bash
-varrd edges --depth 1
-```
-Direction, win rate, EV, stops, entry date, hold period for every active edge.
-
-### $1/edge — full audit trail
-```bash
-varrd edges --depth 2 --edge-id <id>
-```
-Complete methodology: formula, discovery story, per-horizon results, SQN, profit factor, Kelly %, Monte Carlo, drawdown, regime analysis, edge decay, and interactive view link.
+Depth 2 gives the formula, the discovery story, per-horizon results, profit factor, Monte Carlo, drawdown, regime analysis, edge decay and a link to an interactive view. Drill into one part with `--section setup_code|horizons|analytics|occurrences|view`.
 
 ## Filters
 
 ```bash
 varrd edges --depth 1 --direction SHORT           # only shorts
-varrd edges --depth 1 --asset-class equities       # only stocks/ETFs
-varrd edges --depth 1 --timeframe 240min           # only 4-hour edges
-varrd edges --depth 1 --market GLD                 # only GLD
-varrd edges --depth 1 --status firing              # only actionable now
+varrd edges --depth 1 --asset-class equities      # only stocks/ETFs
+varrd edges --depth 1 --timeframe 240min          # only 4-hour edges
+varrd edges --depth 1 --market GLD                # one market
+varrd edges --depth 1 --status firing             # only actionable now
 ```
 
 ## Edge statuses
@@ -51,9 +43,13 @@ varrd edges --depth 1 --status firing              # only actionable now
 
 ## Typical flow
 
-1. `varrd edges` — see what's firing (free)
-2. User picks a market they're interested in
-3. `varrd edges --depth 1 --market AAPL` — get stats ($0.50)
-4. User wants the full picture on one edge
-5. `varrd edges --depth 2 --edge-id <id>` — full audit trail ($1)
-6. Share the interactive view link with the user
+1. `varrd edges` — see what is firing
+2. `varrd edges --depth 1 --market AAPL` — stats and trade levels for a market the user cares about
+3. `varrd edges --depth 2 --edge-id <id>` — the full audit trail
+4. Offer the interactive view link (`--section view`) to the user
+
+## Reading the numbers
+
+- P-values are already Bonferroni-corrected. Do not correct them again.
+- Returns, stops and targets are in ATR units, not dollars or percent.
+- Post-discovery performance is the real test: if it is much weaker than in-sample, say so.

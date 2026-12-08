@@ -485,14 +485,15 @@ def main():
         _print_welcome()
         sys.exit(0)
 
-    # First-run welcome (no credentials yet)
+    # First-run welcome (no credentials yet). On stderr: stdout is the command's answer, and for
+    # `varrd mcp` it is the MCP stream itself, where one stray line breaks the client.
     from varrd.auth import get_credentials
-    if not get_credentials() and args.command not in ("auth", "agent-instructions"):
-        print(f"\n  {BOLD}Welcome to VARRD!{RESET}")
-        print(f"  An account will be auto-created on your first API call.")
-        print(f"  Save your passkey when it appears — you'll need it to")
-        print(f"  access your research at app.varrd.com")
-        print(f"  {DIM}Tip: Run 'varrd agent-instructions' for full AI agent guide{RESET}\n")
+    if not get_credentials() and args.command not in ("auth", "agent-instructions", "mcp"):
+        print(f"\n  {BOLD}Welcome to VARRD!{RESET}", file=sys.stderr)
+        print(f"  An account will be auto-created on your first API call.", file=sys.stderr)
+        print(f"  Save your passkey when it appears — you'll need it to", file=sys.stderr)
+        print(f"  access your research at app.varrd.com", file=sys.stderr)
+        print(f"  {DIM}Tip: Run 'varrd agent-instructions' for full AI agent guide{RESET}\n", file=sys.stderr)
 
     cmd_map = {
         "balance": cmd_balance,

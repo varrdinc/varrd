@@ -9,7 +9,7 @@ metadata: {"openclaw": {"requires": {"bins": ["varrd"]}, "emoji": "📊"}}
 
 # VARRD Research — The Main Event
 
-This is the core of VARRD. Everything else — scanning, searching, checking balances — those are environmental functions that support what happens here. This tool is how you talk to VARRD's AI to do real quantitative research.
+This is the core of VARRD. Everything else — watching edges, searching, checking balances — those are environmental functions that support what happens here. This tool is how you talk to VARRD's AI to do real quantitative research.
 
 Through this single interface, VARRD's AI can load market data, build indicators, chart patterns, run rigorous statistical tests, optimize stop-loss and take-profit levels, compute the best way to trade an edge, generate ideas through its expert council, and deliver exact dollar trade setups. It has 15 internal tools and knows how to use them.
 
@@ -100,7 +100,7 @@ Each turn prints response text and any widgets (charts, test results, trade setu
 
 ## Cost
 
-~20-30 cents per complete workflow (idea through validated trade setup). ELROND council calls cost ~40-60 cents. Multi-market (3+ markets) can reach ~$1.
+Charged for what the run cost (the model's usage, no surcharge). Nothing has a set price: a short question costs cents; a council call or a multi-market test costs more. Check with `varrd balance`.
 
 ## Python SDK Equivalent
 

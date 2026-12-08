@@ -6,7 +6,11 @@ on:
   workflow_dispatch:  # manual run = safe OIDC-binding test (duplicate version can never re-upload)
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml   # never publish a package that calls a tool the server lacks
+
   build:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

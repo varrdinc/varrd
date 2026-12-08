@@ -25,16 +25,16 @@ Returns the current credit balance in cents, whether billing enforcement is enab
 
 - Before running `varrd research` or `varrd discover` (these cost credits)
 - After getting a "credits depleted" error
-- `varrd scan`, `varrd search`, `varrd hypothesis`, and `varrd reset` are free — no need to check first
+- `varrd edges`, `varrd upload`, `varrd risk`, `varrd search`, `varrd hypothesis`, and `varrd reset` are free — no need to check first
 
 ## Cost Reference
 
-| Operation | Approximate Cost |
-|-----------|-----------------|
-| scan, search, hypothesis, balance, reset | Free |
-| Full research workflow | ~20-30 cents |
-| ELROND expert council | ~40-60 cents |
-| Multi-market testing (3+ markets) | ~$1 |
+Use is charged for what it cost (the model's usage, no surcharge). Nothing has a set price.
+
+| Operation | Cost |
+|-----------|------|
+| edges, upload, risk, data, search, hypothesis, balance, reset | Free |
+| research, discover, briefing | What the run cost: cents for a short question, more for a long test |
 
 ## If Credits Are Low
 

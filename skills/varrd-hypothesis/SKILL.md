@@ -47,14 +47,14 @@ varrd hypothesis hyp_abc123
 
 Trade levels from `varrd hypothesis` are from when the strategy was last tested. They may be outdated. For fresh current prices:
 
-- Use `varrd scan` — if the strategy is firing, you get fresh levels
+- Use `varrd edges --depth 1` — if the strategy is firing, you get fresh levels
 - Use `varrd research "Load hypothesis <id>"` then "show me the trade setup" — forces fresh calculation
 
 ## Tips
 
-- Get hypothesis IDs from `varrd scan` or `varrd search` results
+- Get hypothesis IDs from `varrd edges` or `varrd search` results
 - This command is **free** — no credits consumed
-- Use this to understand a strategy before acting on scan signals
+- Use this to understand a strategy before acting on a firing edge
 
 ## Cost
 
