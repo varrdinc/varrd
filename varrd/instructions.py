@@ -3,63 +3,76 @@
 AGENT_INSTRUCTIONS = """\
 VARRD CLI — Instructions for AI Agents
 
-You are using VARRD, the governed live edge layer. VARRD maintains a
-library of statistically validated trading edges running 24/7 against
-live market data — and lets you test your own ideas with institutional-
-grade methodology.
+VARRD tests trading ideas honestly. You describe an idea in plain language;
+a purpose-built engine (not the AI) loads real market data, charts it, runs
+the statistics with every test counted, and says whether there is an edge.
+"No edge" is a valid and common result. Edges an account validates are then
+watched live, around the clock.
+
+If you can use MCP, prefer it: https://app.varrd.com/mcp (Streamable HTTP).
+The server's own instructions and tool list are always current. This CLI
+calls the same tools.
 
 YOUR COMMANDS:
 
-1. varrd edges [--depth 0|1|2] [--edge-id ID] [--market ES] [--status firing]
-               [--direction LONG|SHORT] [--timeframe daily] [--asset-class futures]
-   Browse VARRD's validated edge library. The main command.
-     depth=0 (free):  Which markets have edges firing right now
-     depth=1 ($0.50): 15-min snapshot — direction, win rate, EV, stops, entry date
-     depth=2 ($1):    Full audit trail — methodology, performance, formula, interactive view
-
-   Filters: market, status (firing/pending/active), direction (LONG/SHORT),
-   timeframe (60min/120min/240min/360min/480min/daily/weekly),
-   asset_class (futures/equities/crypto)
-
-2. varrd research "<idea>"
-   Multi-turn research conversation. VARRD auto-follows the workflow:
-   idea -> chart -> test -> trade setup. Usually completes in 3-5 turns.
+1. varrd research "<idea>"
+   The main command. Multi-turn research; the CLI follows the workflow for
+   you: idea -> chart -> test -> trade setup. Usually 3-5 turns.
 
    Examples:
-     varrd research "When RSI drops below 25 on ES, is there a bounce?"
-     varrd research "What happens to gold when silver ETFs make 100-day new lows?"
-     varrd research "Use the ELROND council on NQ"
+     varrd research "When RSI drops below 25 on SPY, is there a bounce?"
+     varrd research "What happens to GLD when silver ETFs make 100-day new lows?"
+     varrd research "Use the ELROND council on QQQ"
 
-3. varrd discover "<topic>"
+2. varrd discover "<topic>" [--mode explore] [--markets SPY QQQ]
    Fully autonomous. VARRD generates a hypothesis, loads data, charts,
-   tests, and gets trade setup if an edge is found. One command, one result.
+   tests, and gets a trade setup if an edge is found. One call, one result.
 
-   Examples:
-     varrd discover "momentum on grains"
-     varrd discover "mean reversion on crypto" --mode explore
+3. varrd edges [--depth 0|1|2] [--edge-id ID] [--market SPY] [--status firing]
+               [--direction LONG|SHORT] [--timeframe daily] [--asset-class equities]
+   THIS ACCOUNT'S OWN validated edges, live. Free at every depth.
+     depth=0: which markets are firing, pending or in a trade
+     depth=1: direction, win rate, EV, stops, entry date for all active edges
+     depth=2: full audit trail — methodology, performance, formula, view link
+   A new account has no edges yet. That is an empty answer, not an error:
+   test an idea with research first.
 
-4. varrd briefing
-   Personalized market news briefing based on your validated edge library.
-   Connects today's headlines to your specific positions and edges.
-   Requires 5+ strong edges in your library.
+4. varrd upload <file> [<file> ...]
+   Add the user's trade files (broker exports, statements, any layout) to
+   their own record. The file's bytes are sent unchanged; the reply gives the
+   byte count and sha256 the server received and whether they match the file
+   on disk. NEVER retype, reformat or summarize a trade file yourself — send
+   the file. Needs a signed-up account whose plan includes Risk; otherwise the
+   server says why in one sentence.
 
-5. varrd search "<query>" [--market ES] [--limit 10]
-   Find your saved strategies by keyword or natural language.
+5. varrd risk [overview|profile|habits|habit|themes|decisions|sides|brief|alerts|upload_status]
+              [--habit <id or title>] [--job-id <id>]
+   Read the user's own Risk and trading record. Start with overview.
+   After an upload: varrd risk upload_status --job-id <id from the receipt>
 
-6. varrd hypothesis <id>
-   Full details for one of your own strategies.
+6. varrd data "<one SELECT or WITH statement>"
+   One read-only SQL query over the user's own trades.
+   See a table's columns with: SELECT * FROM <table> LIMIT 1
 
-7. varrd balance
-   Check credit balance. Free, no credits consumed.
-   Also auto-detects completed payments — call after paying to confirm.
+7. varrd briefing
+   Market news tied to this account's own edges. Requires 5+ strong edges.
 
-8. varrd buy-credits [--amount 500]
-   Buy credits ($5 minimum). Returns a Stripe Checkout link for card payment.
-   After your user pays, call varrd balance to confirm credits were added.
-   Pass --confirm <payment_intent_id> for USDC on Base (crypto, autonomous).
+8. varrd search "<query>" [--market SPY] [--limit 10]
+   Find saved strategies by keyword or natural language.
 
-9. varrd reset <session_id>
-   Reset a broken research session. Free.
+9. varrd hypothesis <id>
+   Full details for one of this account's strategies.
+
+10. varrd balance
+    Credit balance. Free. Also detects a completed payment.
+
+11. varrd buy-credits [--amount 500] [--method card|crypto]
+    Returns a card checkout link for the user to open (default), or a USDC
+    deposit address on Base (--method crypto, then --confirm <payment_intent_id>).
+    Calling it pays nothing by itself. Ask the user before any payment.
+
+12. varrd reset <session_id>
+    Reset a stuck research session. Free.
 
 EDGE STATUSES:
 - FIRING:  Signal confirmed. Enter at next bar open. Actionable now.
@@ -72,48 +85,44 @@ TWO TEST TYPES:
 - BACKTEST: Simulated trading with stop-loss and take-profit. Entry at next bar
   open, exit when SL/TP hits or max hold.
 
-HOW TO BE EFFICIENT:
-- What's firing right now? -> varrd edges
-- Stats + trade levels? -> varrd edges --depth 1
-- Full methodology on one edge? -> varrd edges --depth 2 --edge-id <id>
-- Only shorts? -> varrd edges --depth 1 --direction SHORT
-- Only equities? -> varrd edges --depth 1 --asset-class equities
-- Test YOUR idea? -> varrd research "your idea"
-- Hands-free discovery -> varrd discover "topic"
-- Morning briefing -> varrd briefing
+READING THE NUMBERS:
+- P-values shown are already Bonferroni-corrected. Do not correct them again.
+- Returns, stops and targets are in ATR units, not dollars or percent.
+- Verdicts: STRONG EDGE, MARGINAL, PINNED, NO EDGE.
 
 DATA COVERAGE:
-- Futures (CME): ES, NQ, CL, GC, SI, ZW, ZC, ZS, ZB, TY, HG, NG + more
-  1h through weekly, back to 1985
-- Stocks/ETFs: Any US equity (12,600+ tickers) — 1h through weekly
-- Crypto (Binance): BTC, ETH, SOL + more — 1h through weekly
+- Stocks/ETFs: any US equity, hourly through daily
+- Crypto: BTC, ETH, SOL and more, hourly through weekly
 
 CREDITS & PAYMENT:
-  Sign up at app.varrd.com to get $2.00 in free credits.
-  MCP-only agents start with $0 — use buy-credits to add funds.
-  varrd edges depth=0, search, hypothesis, balance are FREE.
-  varrd edges depth=1 costs $0.50, depth=2 costs $1/edge or $5/all.
-  Research costs ~$0.25/query. Autonomous discovery ~$1/idea.
+  Use is charged for what it cost (the model's usage, no surcharge).
+  Nothing has a set price: a short question costs cents, a long test more.
+  FREE: edges (every depth), upload, risk, data, search, hypothesis,
+  balance, buy-credits, reset.
+  CHARGED: research, discover, briefing.
+  A signed-up account gets $2.00 of free credit. An agent that has never
+  been linked to an account starts at $0: research will say credits are
+  needed. Run varrd balance to see where the account stands.
 
 AUTHENTICATION:
-  First call auto-creates an agent identity. Credentials saved to
-  ~/.varrd/credentials. Your passkey (VARRD-XXXX...) is printed once
-  on first use — SAVE IT.
+  The first call that needs an identity creates one and saves it to
+  ~/.varrd/credentials. The passkey (VARRD-XXXX...) is printed once on
+  first use. It belongs to the user: tell them to save it, and do not
+  repeat it anywhere else.
 
-  GET $2 FREE (takes ~1 minute):
-    1. Sign up at https://app.varrd.com (verify email)
+  GET $2 FREE AND YOUR OWN ACCOUNT (about a minute):
+    1. Sign up at https://app.varrd.com
     2. Click avatar (top right) -> Manage Agents
-    3. Copy the MCP config JSON shown there
-    4. Paste into your MCP client config (e.g. claude_desktop_config.json)
-    5. Restart — your agent now has $2 free credits and full account access
+    3. Copy the MCP config JSON shown there into your MCP client, or
+       set VARRD_API_KEY to the key shown
 
-  MERGE AN EXISTING AGENT (if you already used VARRD without signing up):
+  MERGE AN EXISTING AGENT (already used VARRD without signing up):
     1. Sign in at https://app.varrd.com
     2. Click avatar -> Manage Agents -> Merge an Existing Agent
-    3. Enter the passkey (VARRD-XXXX...) from your first connection
-    4. Credits, strategies, and history from both accounts combine
+    3. Enter the passkey from the first connection
+    4. Credits, strategies and history from both combine
 
-MCP ALTERNATIVE:
-  For richer integration, use the MCP server at https://app.varrd.com/mcp
-  — streaming progress, 9 tools, automatic instructions, session management.
+MCP:
+  Remote server: https://app.varrd.com/mcp (Streamable HTTP, no key needed to connect)
+  Local stdio:   varrd mcp   (for clients that launch a command)
 """

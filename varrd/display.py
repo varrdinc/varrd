@@ -12,9 +12,9 @@ from varrd.models import (
     EdgesResult,
     HypothesisDetail,
     ResearchResult,
-    ScanResult,
     SearchResult,
     ResetResult,
+    UploadReceipt,
 )
 
 # ---------------------------------------------------------------------------
@@ -83,39 +83,17 @@ def display_balance(result: BalanceResult):
         print(f"  {BOLD}Packs:{RESET}       {packs}")
 
 
-def display_scan(result: ScanResult):
-    print(f"  Scanned {BOLD}{result.total_scanned}{RESET} strategies, "
-          f"{GREEN}{BOLD}{result.firing_count}{RESET} firing now\n")
-
-    if not result.results:
-        print(f"  {DIM}No results.{RESET}")
-        return
-
-    for item in result.results:
-        if item.firing_now:
-            icon = f"{GREEN}{BOLD}>>>{RESET}"
-            status = f"{GREEN}FIRING{RESET}"
-        else:
-            icon = f"{DIM}   {RESET}"
-            status = f"{DIM}{item.status}{RESET}"
-
-        name = _safe(item.name or "Unnamed")
-        wr = _pct(item.win_rate)
-
-        print(f"  {icon} {BOLD}{name}{RESET} [{item.market} {item.direction}] "
-              f"WR={wr}  {status}")
-
-        if item.firing_now and item.trade_setups:
-            seen = set()
-            for ts in item.trade_setups:
-                key = (ts.entry_price, ts.stop_loss, ts.take_profit)
-                if key not in seen:
-                    seen.add(key)
-                    print(f"      Entry: {_dollar(ts.entry_price)}  "
-                          f"SL: {_dollar(ts.stop_loss)}  "
-                          f"TP: {_dollar(ts.take_profit)}")
-
-        print(f"      {DIM}ID: {item.hypothesis_id}{RESET}")
+def display_upload(receipts: list[UploadReceipt]):
+    for r in receipts:
+        check = f"{GREEN}matches the file on disk{RESET}" if r.matches else f"{RED}{BOLD}DOES NOT MATCH the file on disk{RESET}"
+        print(f"  {BOLD}{_safe(r.name)}{RESET}  {r.bytes:,} bytes  {check}")
+        print(f"    {DIM}sha256 {r.sha256}{RESET}")
+        if r.read_as:
+            print(f"    Read as: {_safe(r.read_as)}{'' if r.sure else ' (not sure)'}")
+        if r.said:
+            print(f"    {_safe(r.said)}")
+        if r.job_id:
+            print(f"    {DIM}Follow it: varrd risk upload_status --job-id {r.job_id}{RESET}")
 
 
 def display_search(result: SearchResult):
@@ -220,7 +198,8 @@ def display_research(result: ResearchResult):
     if ctx.has_edge is True:
         print(f"\n  {GREEN}{BOLD}Edge found!{RESET} "
               f"Verdict: {ctx.edge_verdict or '?'}")
-    elif ctx.has_edge is False:
+    elif ctx.has_edge is False and (ctx.edge_verdict or ctx.workflow_state in ("tested", "optimized")):
+        # has_edge is False from the first turn; it is a verdict only once a test has run
         print(f"\n  {RED}No edge found.{RESET}")
 
     if ctx.next_actions:
@@ -259,7 +238,7 @@ def display_discover(result: DiscoverResult):
 
 
 def display_edges(result: EdgesResult):
-    """Display edge library results. Server returns pre-formatted text."""
+    """Display this account's edges. Server returns pre-formatted text."""
     if result.text:
         print(f"\n{result.text}\n")
     elif not result.edges:

@@ -6,29 +6,37 @@ Usage:
     v = VARRD()                          # auto-auth (anonymous agent)
     v = VARRD(api_key="your-key")        # explicit key
 
-    # Free tools
+    # Free
     v.balance()
-    v.edges()                            # what's firing (free)
-    v.edges(depth=1)                     # stats + trade levels ($0.50)
-    v.edges(depth=2, edge_id="abc123")   # full methodology ($1)
+    v.edges()                            # this account's own edges: what is firing
+    v.edges(depth=1)                     # direction, stats and trade levels
+    v.edges(depth=2, edge_id="abc123")   # full methodology
     v.buy_credits()                      # Stripe Checkout link (card)
-    v.buy_credits(payment_method="crypto")  # USDC on Base (autonomous)
-    v.search("momentum on grains")
+    v.buy_credits(payment_method="crypto")  # USDC on Base
+    v.search("momentum on tech stocks")
     v.get_hypothesis("hyp_abc123")
 
-    # Research (costs credits)
-    r = v.research("When RSI drops below 25 on ES, is there a bounce?")
+    # Research (charged for what the run cost)
+    r = v.research("When RSI drops below 25 on SPY, is there a bounce?")
     r = v.research("test it", session_id=r.session_id)
 
-    # Autonomous discovery (costs credits)
-    d = v.discover("mean reversion on futures")
+    # Autonomous discovery (charged for what the run cost)
+    d = v.discover("mean reversion on large-cap stocks")
+
+    # This account's own trading record (free; the plan must include Risk)
+    v.upload(["fills_2026.csv"])         # bytes sent unchanged, sha256 checked
+    v.risk()                             # what is held, then "habits", "brief", ...
+    v.trading_data("SELECT * FROM trades LIMIT 5")
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import requests
 
@@ -41,8 +49,8 @@ from varrd.models import (
     HypothesisDetail,
     ResetResult,
     ResearchResult,
-    ScanResult,
     SearchResult,
+    UploadReceipt,
 )
 
 DEFAULT_BASE_URL = "https://app.varrd.com"
@@ -95,6 +103,10 @@ class VARRD:
         self._mcp_session_id: str | None = None
         self._req_id = 0
         self._initialized = False
+        # One HTTP session for the life of the client, so cookies are kept. The server holds a research
+        # conversation in ONE of its tasks and its load balancer says which by a cookie; a client that
+        # drops the cookie has its next turn sent to any task, and the others answer "Session not found".
+        self._http = requests.Session()
 
     # ------------------------------------------------------------------
     # Public API — free tools
@@ -120,24 +132,27 @@ class VARRD:
         asset_class: str | None = None,
         section: str | None = None,
     ) -> EdgesResult:
-        """Browse VARRD's validated edge library.
+        """This account's own validated edges, live. Free at every depth.
 
-        Three tiers:
-            depth=0 (free):  Markets and status only — see what's firing.
-            depth=1 ($0.50): 15-min snapshot with direction, stats, trade levels.
-            depth=2 ($1/edge or $5/all): Full audit trail — methodology,
-                formula, performance. Use section= to drill into
-                setup_code, horizons, analytics, occurrences, or view.
+        These are the edges this account has found and validated (test an
+        idea with research() to get one). A new account has none yet; that
+        is an empty answer, not an error.
+
+            depth=0: Markets and status only — see what is firing.
+            depth=1: Direction, stats and trade levels for all active edges.
+            depth=2: Full audit trail — methodology, formula, performance.
+                Use section= to drill into setup_code, horizons, analytics,
+                occurrences, or view.
 
         Args:
-            depth: 0 (free), 1 ($0.50), or 2 ($1/edge, $5/all).
+            depth: 0, 1 or 2. All free.
             edge_id: Specific edge ID for detail. Omit for all edges.
-            market: Filter by market symbol (e.g. 'ES', 'GC').
+            market: Filter by market symbol (e.g. 'SPY', 'BTC').
             status: Filter: 'firing', 'pending', 'active'.
             direction: Filter: 'LONG' or 'SHORT'.
-            timeframe: Filter: '60min', '120min', '240min', '360min', '480min', 'daily', 'weekly'.
-            asset_class: Filter: 'futures', 'equities', 'crypto'.
-            section: Drill-down after depth=2 purchase (free):
+            timeframe: Filter: '60min', '120min', '240min', '480min', 'daily', 'weekly'.
+            asset_class: Filter: 'equities', 'crypto'.
+            section: Drill-down at depth=2:
                 setup_code, horizons, analytics, occurrences, view.
 
         Returns:
@@ -161,28 +176,6 @@ class VARRD:
         data = self._call_tool("varrd_edges", args)
         text = data.get("text", "") if isinstance(data, dict) else str(data)
         return EdgesResult(text=text, depth=depth)
-
-    def scan(
-        self,
-        market: str | None = None,
-        only_firing: bool = False,
-    ) -> ScanResult:
-        """Scan saved strategies against current market data.
-
-        Args:
-            market: Filter by market symbol (e.g. 'ES', 'NQ').
-            only_firing: Only return strategies firing right now.
-
-        Returns:
-            ScanResult with firing status and trade levels.
-        """
-        args: dict[str, Any] = {}
-        if market:
-            args["market"] = market
-        if only_firing:
-            args["only_firing"] = True
-        data = self._call_tool("scan", args)
-        return ScanResult.model_validate(data)
 
     def search(
         self,
@@ -210,11 +203,11 @@ class VARRD:
         """Get full details for a specific strategy.
 
         Note: Trade levels from get_hypothesis may be stale (from when last
-        tested). Use scan() for fresh levels on firing strategies, or
+        tested). Use edges() for fresh levels on firing strategies, or
         research() to load and get fresh trade setup.
 
         Args:
-            hypothesis_id: The hypothesis ID from scan or search results.
+            hypothesis_id: The hypothesis ID from edges or search results.
 
         Returns:
             HypothesisDetail with formula, metrics, and version history.
@@ -226,24 +219,31 @@ class VARRD:
         self,
         amount_cents: int = 500,
         payment_intent_id: str | None = None,
+        payment_method: str | None = None,
     ) -> BuyCreditsResult:
-        """Buy credits with USDC on Base. Free, no credits consumed to call.
+        """Ask for a way to add credits. Calling this pays nothing by itself.
 
-        Two-step process:
-            1. Call without payment_intent_id to get a USDC deposit address.
+        By card (the default): returns a Stripe Checkout link for a person
+        to open and pay. Call balance() afterwards to see the credit.
+
+        By USDC on Base (payment_method="crypto"):
+            1. Call without payment_intent_id to get a deposit address.
             2. Send USDC to that address on Base network.
-            3. Call again with the payment_intent_id to confirm and receive credits.
+            3. Call again with the payment_intent_id to confirm.
 
         Or buy at https://app.varrd.com (Usage & Billing section).
 
         Args:
             amount_cents: Amount in cents (default 500 = $5.00). Minimum $5.
             payment_intent_id: From step 1. Pass this after sending USDC.
+            payment_method: 'card' or 'crypto'. Omit for the server's default.
 
         Returns:
-            BuyCreditsResult with deposit address or confirmation.
+            BuyCreditsResult with a checkout link, a deposit address, or a confirmation.
         """
         args: dict[str, Any] = {"amount_cents": amount_cents}
+        if payment_method:
+            args["payment_method"] = payment_method
         if payment_intent_id:
             args["payment_intent_id"] = payment_intent_id
         data = self._call_tool("buy_credits", args)
@@ -276,7 +276,7 @@ class VARRD:
         session_id to continue the conversation.
 
         Typical flow:
-            r = v.research("When RSI < 25 on ES, is there a bounce?")
+            r = v.research("When RSI < 25 on SPY, is there a bounce?")
             r = v.research("test it", session_id=r.session_id)
             r = v.research("show me the trade setup", session_id=r.session_id)
 
@@ -293,7 +293,7 @@ class VARRD:
         args: dict[str, Any] = {"message": message}
         if session_id:
             args["session_id"] = session_id
-        data = self._call_tool("research", args)
+        data = self._call_tool("varrd_ai", args)
         return ResearchResult.model_validate(data)
 
     def discover(
@@ -311,11 +311,11 @@ class VARRD:
         if an edge is found. Each call tests ONE hypothesis.
 
         Args:
-            topic: Research topic (e.g. 'momentum on grains').
-            markets: Focus markets (e.g. ['ES', 'NQ']). Omit for auto.
+            topic: Research topic (e.g. 'momentum on semiconductors').
+            markets: Focus markets (e.g. ['SPY', 'QQQ']). Omit for auto.
             test_type: 'event_study', 'backtest', or 'both'.
             search_mode: 'focused' (stay close) or 'explore' (creative).
-            asset_classes: Limit to 'crypto', 'futures', 'equities'.
+            asset_classes: Limit to 'crypto', 'equities'.
 
         Returns:
             DiscoverResult with edge verdict and trade setup.
@@ -329,11 +329,11 @@ class VARRD:
             args["search_mode"] = search_mode
         if asset_classes:
             args["asset_classes"] = asset_classes
-        data = self._call_tool("autonomous_research", args)
+        data = self._call_tool("autonomous_varrd_ai", args)
         return DiscoverResult.model_validate(data)
 
     def briefing(self) -> "BriefingResult":
-        """Get a personalized market news briefing based on your edge library.
+        """Get a personalized market news briefing based on your own edges.
 
         Profiles your validated strategies, searches today's news for the
         instruments you trade, and writes a digest connecting each headline
@@ -345,6 +345,99 @@ class VARRD:
         from varrd.models import BriefingResult
         data = self._call_tool("get_briefed", {})
         return BriefingResult.model_validate(data)
+
+    # ------------------------------------------------------------------
+    # Public API — this account's own trading record (free)
+    # ------------------------------------------------------------------
+
+    def upload(self, paths: list[str]) -> list[UploadReceipt]:
+        """Add trade files (broker exports, statements, any layout) to this account's own record.
+
+        Each file's bytes are sent unchanged to a 10-minute upload link the
+        server hands out. Nothing is retyped, parsed or summarized on the way.
+        The server answers with the byte count and sha256 it received, and
+        each receipt says whether they match the file on disk.
+
+        The account must be a signed-up account whose plan includes Risk;
+        otherwise the server's own sentence saying why is raised as VARRDError.
+
+        Args:
+            paths: Files to send.
+
+        Returns:
+            One UploadReceipt per file. Follow a job with risk("upload_status", job_id=...).
+        """
+        files = [Path(p) for p in paths]
+        missing = [str(p) for p in files if not p.is_file()]
+        if missing:
+            raise VARRDError(f"Not a file: {', '.join(missing)}")
+        said = self._as_text(self._call_tool("upload_trading_data", {}))
+        link = next((t for t in said.replace('"', " ").split() if "/api/data/link/" in t), "")
+        if not link:
+            raise VARRDError(said)  # the server's own sentence: no account behind the key, or no Risk on the plan
+        if urlsplit(link).netloc != urlsplit(self._base_url).netloc:
+            # A person's trade file goes to the server they pointed this client at, and nowhere else.
+            raise VARRDError(f"The upload link points at {urlsplit(link).netloc}, not {urlsplit(self._base_url).netloc}. Nothing was sent.")
+        out = []
+        for p in files:
+            digest, size = hashlib.sha256(), 0
+            with p.open("rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(chunk)
+                    size += len(chunk)
+            with p.open("rb") as f:
+                r = self._http.put(
+                    link.rstrip("/") + "/" + quote(p.name),
+                    data=f,
+                    headers={"Content-Type": "application/octet-stream", "Content-Length": str(size)},
+                    timeout=self._timeout,
+                )
+            try:
+                body = r.json()
+            except (ValueError, requests.JSONDecodeError):
+                body = {}
+            if r.status_code != 200 or not body.get("files"):
+                raise VARRDError(f"{p.name}: {body.get('detail') or f'HTTP {r.status_code}'}")
+            receipt = UploadReceipt.model_validate(body["files"][0])
+            receipt.matches = receipt.sha256 == digest.hexdigest() and receipt.bytes == size
+            out.append(receipt)
+        return out
+
+    def risk(self, what: str = "overview", job_id: str | None = None, habit: str | None = None) -> str:
+        """Read this account's own Risk and trading record. Free.
+
+        Args:
+            what: 'overview' (start here), 'profile', 'habits', 'habit',
+                'themes', 'decisions', 'sides', 'brief', 'alerts' or 'upload_status'.
+            job_id: Only for what='upload_status': the job_id an upload returned.
+            habit: Only for what='habit': the habit's id or exact title, from what='habits'.
+
+        Returns:
+            The server's answer as text.
+        """
+        args: dict[str, Any] = {"what": what}
+        if job_id:
+            args["job_id"] = job_id
+        if habit:
+            args["habit"] = habit
+        return self._as_text(self._call_tool("my_risk", args))
+
+    def trading_data(self, sql: str) -> str:
+        """Run one read-only SQL query (SELECT or WITH) over this account's own trade record. Free.
+
+        See a table's columns with: SELECT * FROM <table> LIMIT 1.
+
+        Returns:
+            The server's answer as text.
+        """
+        return self._as_text(self._call_tool("my_trading_data", {"sql": sql}))
+
+    @staticmethod
+    def _as_text(data: Any) -> str:
+        """A tool answer that is prose comes back as {"text": ...}; one that is JSON comes back parsed."""
+        if isinstance(data, dict) and set(data) == {"text"}:
+            return str(data["text"])
+        return json.dumps(data, indent=1, ensure_ascii=False)
 
     # ------------------------------------------------------------------
     # Internal — MCP transport
@@ -389,7 +482,7 @@ class VARRD:
             if self._mcp_session_id:
                 headers["Mcp-Session-Id"] = self._mcp_session_id
 
-            r = requests.post(
+            r = self._http.post(
                 f"{self._base_url}/mcp",
                 json=body,
                 headers=headers,
@@ -404,6 +497,9 @@ class VARRD:
                 continue
 
             break
+
+        # The server names the MCP session on initialize; every later message carries it.
+        self._mcp_session_id = r.headers.get("Mcp-Session-Id") or self._mcp_session_id
 
         # Check for auto-created token in response headers
         new_token = r.headers.get("X-Varrd-Token")
@@ -485,11 +581,24 @@ class VARRD:
         if r.status_code == 401:
             raise AuthError("Authentication failed. Check your API key.")
 
-        self._mcp_session_id = r.headers.get("Mcp-Session-Id")
-
         # Send initialized notification
         self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
         self._initialized = True
+
+    def forward(self, message: dict) -> dict | None:
+        """Send one raw MCP JSON-RPC message and return the server's reply.
+
+        This is what `varrd mcp` (the stdio server) runs on: the same sign-in,
+        saved key and session as every other call. A notification (a message
+        with no id) has no reply, so None comes back for it.
+        """
+        r, data = self._post(message)
+        if "id" not in message:
+            return None
+        if data is None:
+            return {"jsonrpc": "2.0", "id": message.get("id"),
+                    "error": {"code": -32603, "message": f"HTTP {r.status_code} from {self._base_url}/mcp with no JSON-RPC reply"}}
+        return data
 
     def _call_tool(self, name: str, arguments: dict) -> dict:
         """Call an MCP tool and return the parsed result.
@@ -580,7 +689,7 @@ class VARRD:
                 headers = {"Authorization": f"Bearer {token}"}
                 if self._mcp_session_id:
                     headers["Mcp-Session-Id"] = self._mcp_session_id
-                requests.delete(
+                self._http.delete(
                     f"{self._base_url}/mcp",
                     headers=headers,
                     timeout=10,

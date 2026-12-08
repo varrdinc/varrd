@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 
 # ---------------------------------------------------------------------------
-# Scan
+# Trade setup
 # ---------------------------------------------------------------------------
 
 class TradeSetup(BaseModel):
@@ -17,28 +17,6 @@ class TradeSetup(BaseModel):
     take_profit: float | None = None
     risk_reward: float | None = None
     horizon: int | None = None
-
-class ScanItem(BaseModel):
-    hypothesis_id: str
-    name: str = ""
-    market: str = ""
-    status: str = ""
-    firing_now: bool = False
-    direction: str = ""
-    has_edge: bool | None = None
-    win_rate: float | None = None
-    sharpe: float | None = None
-    profit_factor: float | None = None
-    entry_price: float | None = None
-    stop_loss_price: float | None = None
-    take_profit_price: float | None = None
-    trade_setups: list[TradeSetup] = Field(default_factory=list)
-
-class ScanResult(BaseModel):
-    scanned_at: str = ""
-    total_scanned: int = 0
-    firing_count: int = 0
-    results: list[ScanItem] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -110,7 +88,9 @@ class HypothesisDetail(BaseModel):
 # ---------------------------------------------------------------------------
 
 class ResearchContext(BaseModel):
-    workflow_state: str | None = None
+    step: str | None = None            # where the workflow stands, e.g. "VALIDATION - Pattern charted. ..."
+    recommendation: str | None = None
+    workflow_state: str | None = None  # not sent by the server today; kept so older answers still parse
     direction: str | None = None
     signal_count: int | None = None
     k: int | None = Field(None, alias="K")
@@ -207,7 +187,25 @@ class BuyCreditsResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Edges (varrd_edges tool — VARRD's validated edge library)
+# Upload (upload_trading_data tool — one file added to this account's own record)
+# ---------------------------------------------------------------------------
+
+class UploadReceipt(BaseModel):
+    """What the server received for one file. `matches` is filled in by the client:
+    True when the server's byte count and sha256 equal the file on disk."""
+    name: str = ""
+    bytes: int = 0
+    sha256: str = ""
+    read_as: str | None = None
+    sure: bool = False
+    kept: bool = False
+    job_id: str | None = None
+    said: str | None = None
+    matches: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Edges (varrd_edges tool — this account's own validated edges)
 # ---------------------------------------------------------------------------
 
 class EdgeItem(BaseModel):

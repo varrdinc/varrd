@@ -26,10 +26,10 @@ Each call tests ONE hypothesis through the full pipeline. Call again for another
 ## Examples
 
 ```bash
-varrd discover "momentum on grains"
+varrd discover "momentum on semiconductors"
 varrd discover "mean reversion on crypto" --mode explore
-varrd discover "volatility clustering on ES" --markets ES NQ
-varrd discover "seasonal patterns in energy" --test-type backtest
+varrd discover "volatility clustering on SPY" --markets SPY QQQ
+varrd discover "seasonal patterns in energy stocks" --test-type backtest
 ```
 
 ## Options
@@ -37,7 +37,7 @@ varrd discover "seasonal patterns in energy" --test-type backtest
 | Flag | Values | Default | Description |
 |------|--------|---------|-------------|
 | `--mode` | `focused`, `explore` | `focused` | focused = stay close to topic, explore = creative freedom |
-| `--markets` | e.g. `ES NQ CL` | auto | Focus on specific markets |
+| `--markets` | e.g. `SPY QQQ USO` | auto | Focus on specific markets |
 | `--test-type` | `event_study`, `backtest`, `both` | `event_study` | Type of statistical test |
 
 ## When to Use discover vs research
@@ -56,18 +56,18 @@ The result includes:
 - **Edge verdict:** STRONG EDGE / MARGINAL / NO EDGE
 - **Statistics:** Win rate, Sharpe ratio, signal count
 - **Trade setup** (if edge found): exact entry, stop-loss, take-profit prices
-- **Hypothesis ID:** saved to your library for later scanning
+- **Hypothesis ID:** saved to your account
 
 ## Tips
 
 - Use `--mode explore` for more creative, tangential ideas
 - Each call takes 30-120 seconds — it's running the full pipeline
 - Run in a loop to test many hypotheses: `for topic in "momentum" "mean reversion" "breakouts"; do varrd discover "$topic"; done`
-- All validated hypotheses are saved — use `varrd scan` later to see what's firing
+- All validated hypotheses are saved — use `varrd edges` later to see what's firing
 
 ## Cost
 
-~20-30 cents per discovery call.
+Charged for what the run cost (the model's usage, no surcharge). Check with `varrd balance`.
 
 ## Python SDK Equivalent
 

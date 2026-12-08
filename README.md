@@ -1,5 +1,3 @@
-[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/augiemazza-varrd-badge.png)](https://mseep.ai/app/augiemazza-varrd)
-
 # VARRD
 <!-- mcp-name: io.github.varrdinc/varrd -->
 <p align="center">
@@ -13,7 +11,7 @@
 
 <p align="center">
   <a href="https://pypi.org/project/varrd/"><img src="https://img.shields.io/pypi/v/varrd" alt="PyPI" /></a>
-  <a href="https://app.varrd.com/mcp"><img src="https://img.shields.io/badge/MCP-9_tools-blue" alt="MCP" /></a>
+  <a href="https://app.varrd.com/mcp"><img src="https://img.shields.io/badge/MCP-remote_server-blue" alt="MCP" /></a>
   <a href="https://app.varrd.com/mcp"><img src="https://img.shields.io/badge/transport-Streamable_HTTP-green" alt="Transport" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="License" /></a>
 </p>
@@ -33,7 +31,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/edge-library.png" alt="VARRD Edge Library with equity curves, Monte Carlo, and edge quality metrics" width="100%" />
+  <img src="assets/edge-library.png" alt="VARRD edges with equity curves, Monte Carlo, and edge quality metrics" width="100%" />
 </p>
 
 <p align="center">
@@ -44,9 +42,9 @@
 
 ## Two ways to use VARRD
 
-**1. Tell your AI.** Add the MCP config below, then ask: *"What VARRD edges are firing right now?"* or *"What happens to gold when silver ETFs are making 100-day new lows?"* Your AI browses the edge library, shows you what's actionable, and can test any idea you throw at it.
+**1. Tell your AI.** Add the MCP config below, then ask: *"What happens to GLD when silver ETFs are making 100-day new lows?"* Your AI has the idea charted and tested on real data and tells you whether there is an edge. Edges you validate are then watched live, so you can ask: *"Which of my VARRD edges are firing right now?"*
 
-**2. Use the web app.** Go to [app.varrd.com](https://app.varrd.com), sign up, and do the same thing — browse the edge library, ask questions like *"Is there a seasonal pattern in wheat before harvest?"*, and watch the full research pipeline run visually.
+**2. Use the web app.** Go to [app.varrd.com](https://app.varrd.com), sign up, and do the same thing — ask questions like *"Is there a seasonal pattern in retail stocks before the holidays?"*, watch the full research pipeline run visually, and see your validated edges live.
 
 ```json
 {
@@ -56,7 +54,18 @@
 }
 ```
 
-Works with Claude Desktop, Cursor, OpenBB, or any MCP client. No API key needed.
+Works with Claude, Cursor, OpenBB, or any MCP client. Connecting and listing the tools needs no API key.
+
+---
+
+## For AI agents
+
+- **Remote MCP server:** `https://app.varrd.com/mcp` (Streamable HTTP). The server's own instructions and `tools/list` are the source of truth and are always current.
+- **Start with** `varrd_ai`: describe a trading idea in plain language. Each reply carries `context.next_actions` (what to say next) and `context.has_edge`; stop when `has_edge` is true or false. "No edge" is a valid result.
+- **No MCP?** `pip install varrd`, then `varrd agent-instructions` prints the full guide. `varrd mcp` is a local stdio server for clients that launch a command.
+- **Skills:** [`skills/`](skills/) holds one `SKILL.md` per job: [research](skills/varrd-research/SKILL.md), [discover](skills/varrd-discover/SKILL.md), [edges](skills/varrd-edges/SKILL.md), [upload](skills/varrd-upload/SKILL.md), [search](skills/varrd-search/SKILL.md), [hypothesis](skills/varrd-hypothesis/SKILL.md), [balance](skills/varrd-balance/SKILL.md), [reset](skills/varrd-reset/SKILL.md).
+- **Money:** research is charged for what it cost (the model's usage, no surcharge). An agent never linked to an account starts at $0; a signed-up account gets $2 of free credit. Never pay on a user's behalf without asking them.
+- **A user's trade files:** send the file's bytes unchanged with `varrd upload` (or the link `upload_trading_data` returns). Never retype or summarize a file on its way in.
 
 ---
 
@@ -66,13 +75,13 @@ VARRD turns trading ideas into quantitative formulas using a domain-specific lan
 
 The AI generates hypotheses. **A purpose-built backtesting engine does the math.** The AI never calculates statistics, never fabricates results, and never touches the numbers. Every stat comes from a deterministic computation running in a sandboxed kernel. This matters because most people's first question is: *"How do I know the AI isn't just making this up?"* It can't. The engine is separate from the model.
 
-VARRD also maintains a growing library of validated edges — patterns that survived the full testing gauntlet — running 24/7 against live market data across futures, equities, and crypto. When an edge fires, you get exact entry, stop, target, hold period, and the complete audit trail of how it was discovered, tested, and validated.
+Ideas that survive the full testing gauntlet become your validated edges, and they are watched 24/7 against live market data across US stocks, ETFs, and crypto. When an edge fires, you get exact entry, stop, target, hold period, and the complete audit trail of how it was discovered, tested, and validated.
 
 ---
 
 ## Full transparency
 
-Every edge in the library shows you everything. Not summaries — the actual work.
+Every validated edge shows you everything. Not summaries — the actual work.
 
 **How it was found:** The discovery story — what pattern was hypothesized, why it might work, what market structure theory it's based on. You can read the exact thinking that led to the formula.
 
@@ -104,37 +113,36 @@ If an edge is decaying, you see it. If the post-discovery performance doesn't ma
 
 ---
 
-## What you get at each tier
+## Your edges, live
 
-### Free — which markets have edges firing
+When an idea you test survives validation it becomes one of your edges, and it is watched against live market data around the clock. Reading your own edges is free at every depth. A new account has none yet — test an idea first.
 
-See which markets have validated edges that are firing right now, pending bar close, or in active trades. Markets and status only — no direction, no stats, no trade levels.
+### Depth 0 — which markets are firing
+
+Markets and status only: firing right now, pending bar close, or in an active trade.
 
 ```
-VARRD Edge Library — 3 firing, 12 pending bar close, 35 in active trades
+3 firing, 12 pending bar close, 35 in active trades
 
 FIRING (actionable now):
   AAPL daily — 798c0e5f-4c71-453c-a168-fc3b0771e506
-  Crude Oil daily — 9d713707-4548-462e-a787-676e56ec3a0b
-  Gold daily — 081ab7f2-edfb-4f74-add8-6fc90aca3561
-
-$0.50: unlock direction, win rate, EV, stop/target, entry date for ALL edges (depth=1)
-$1/edge or $5/all: full formula, methodology, performance analytics (depth=2)
+  NVDA daily — <edge id>
+  BTC daily — <edge id>
 ```
 
-### $0.50 — 15-minute snapshot of all active edges
+### Depth 1 — every active edge with stats and trade levels
 
-Unlocks direction, win rate, EV, stops, entry date, and hold period for every firing, pending, and active edge. This is a 15-minute window — a snapshot of what's live right now.
+Direction, win rate, EV, stops, entry date, and hold period for every firing, pending, and active edge.
 
 ```
-  NQ daily LONG | FIRING — enter 2026-05-04 OPEN
-    64% win | 0.51 EV | 1419 signals | stop $27,200 target $29,785 | hold 10
-    "NQ 13-day ROC positive 5 days then declining, weekly RSI > 55"
+  QQQ daily LONG | FIRING — enter 2026-05-04 OPEN
+    64% win | 0.51 EV | 1419 signals | stop $452.10 target $489.75 | hold 10
+    "QQQ 13-day ROC positive 5 days then declining, weekly RSI > 55"
 ```
 
-### $1/edge — full audit trail
+### Depth 2 — full audit trail
 
-The complete methodology for one edge. TRADE details, PERFORMANCE with post-discovery tracking, INTEGRITY (K-tracking, lookahead verification, beats-market), DISCOVERY story, FORMULA in our domain-specific language, and drill-down sections:
+The complete methodology for one edge, or all of them. TRADE details, PERFORMANCE with post-discovery tracking, INTEGRITY (K-tracking, lookahead verification, beats-market), DISCOVERY story, FORMULA in our domain-specific language, and drill-down sections:
 
 - **horizons** — Win rate, EV, p-value, signal count at every hold period
 - **analytics** — SQN, profit factor, Kelly %, Monte Carlo, drawdown, regime analysis, edge decay
@@ -159,10 +167,6 @@ REGIME ANALYSIS
   High Vol (VIX > 25)   75% WR · +1.07 ATR
 ```
 
-### $5 — everything on every edge
-
-Full audit trail on every active edge in the library. Same depth as the $1 tier, but for all of them.
-
 ---
 
 ## Python SDK
@@ -176,35 +180,35 @@ from varrd import VARRD
 
 v = VARRD()
 
-# Browse the edge library
-edges = v.edges()                              # free — which markets are firing
-edges = v.edges(depth=1)                       # $0.50 — snapshot with stats + levels
-edges = v.edges(depth=1, direction="SHORT")    # filter by direction
-edges = v.edges(depth=1, asset_class="futures") # filter by asset class
-edges = v.edges(depth=2, edge_id="abc123")     # $1 — full audit trail
-
 # Research your own ideas
-r = v.research("When RSI drops below 25 on ES, is there a bounce?")
+r = v.research("When RSI drops below 25 on SPY, is there a bounce?")
 r = v.research("test it", session_id=r.session_id)
 print(r.context.edge_verdict)  # "STRONG EDGE" / "NO EDGE"
 
 # Autonomous discovery
-result = v.discover("mean reversion on futures")
+result = v.discover("mean reversion on tech stocks")
 
-# Morning briefing
-b = v.briefing()
-print(b.news)
+# Your own validated edges, live (free)
+edges = v.edges()                              # which markets are firing
+edges = v.edges(depth=1)                       # stats + trade levels
+edges = v.edges(depth=1, direction="SHORT")    # filter by direction
+edges = v.edges(depth=2, edge_id="abc123")     # full audit trail
+
+# Your own trading record (free; the plan must include Risk)
+receipts = v.upload(["fills_2026.csv"])        # bytes sent unchanged, sha256 checked
+print(v.risk("habits"))
 ```
 
 ## CLI
 
 ```bash
-varrd edges                                    # free — which markets are firing
-varrd edges --depth 1                          # $0.50 — snapshot with stats + levels
-varrd edges --depth 2 --edge-id abc123         # $1 — full audit trail
 varrd research "Does buying SPY after 3 down days work?"
-varrd discover "momentum on grains"
-varrd briefing
+varrd discover "momentum on semiconductors"
+varrd edges                                    # your edges: which markets are firing
+varrd edges --depth 2 --edge-id abc123         # full audit trail
+varrd upload fills_2026.csv                    # add your trade files, bytes unchanged
+varrd risk habits                              # what your own record shows
+varrd agent-instructions                       # the full guide, for an AI using this CLI
 ```
 
 ---
@@ -215,15 +219,15 @@ These are real things you can ask. VARRD loads the data, builds the formula, tes
 
 > *"Is there an edge to going long Starbucks on their Red Cup Day?"*
 
-> *"What happens to gold futures when yen and 10-year bonds make 20-day new highs on the same day?"*
+> *"What happens to GLD when the yen ETF (FXY) and long bonds (TLT) make 20-day new highs on the same day?"*
 
-> *"Take a look at crude oil on a 240-minute timeframe right now — diagnose how it's acting and let's find every time it's happened in the past and if there's an edge."*
+> *"Take a look at USO on a 60-minute timeframe right now — diagnose how it's acting and let's find every time it's happened in the past and if there's an edge."*
 
 > *"Does it test out to short fast food companies during Lent?"*
 
 > *"What happens to Bitcoin after a halving event?"*
 
-> *"When corn and soybeans diverge by more than 2 standard deviations, is there a mean reversion trade?"*
+> *"When the corn and soybean ETFs (CORN, SOYB) diverge by more than 2 standard deviations, is there a mean reversion trade?"*
 
 Every question becomes a hypothesis, gets charted with real data, statistically tested with proper guardrails (Bonferroni correction, K-tracking, lookahead verification), and produces a clear verdict: edge or no edge. Both answers are valuable.
 
@@ -233,9 +237,8 @@ Every question becomes a hypothesis, gets charted with real data, statistically 
 
 | Asset Class | Markets | Timeframes |
 |-------------|---------|------------|
-| **Futures (CME)** | 35 markets (ES, NQ, CL, GC, SI, ZC, ZW, NG, ...) | 1h through weekly, back to 1985 |
-| **Equities** | Any US stock or ETF (12,600+ tickers) | 1h through weekly |
-| **Crypto** | BTC, ETH, SOL and more | 1h through weekly |
+| **Equities** | Any US stock or ETF | Hourly through daily |
+| **Crypto** | BTC, ETH, SOL and more | Hourly through weekly |
 
 ---
 
@@ -243,30 +246,35 @@ Every question becomes a hypothesis, gets charted with real data, statistically 
 
 | Tool | What it does |
 |------|-------------|
-| `varrd_edges` | Browse the validated edge library with filters |
 | `varrd_ai` | Multi-turn research — test any trading idea |
 | `autonomous_varrd_ai` | Autonomous discovery — VARRD finds edges for you |
+| `varrd_edges` | Your own validated edges, live, with filters |
+| `upload_trading_data` | Add your trade files to your own record, bytes unchanged |
+| `my_risk` | Your own Risk and trading record: habits, brief, alerts |
+| `my_trading_data` | One read-only SQL query over your own trades |
 | `search` | Search your saved strategies |
 | `get_hypothesis` | Full detail on your own strategy |
-| `check_balance` | Credit balance + auto-detects completed payments |
-| `buy_credits` | Card (Stripe Checkout) or USDC on Base (autonomous) |
-| `get_briefed` | Personalized market news tied to your edge library |
-| `reset_session` | Kill a stuck research session |
+| `get_briefed` | Market news tied to your own edges |
+| `check_balance` | Credit balance + detects completed payments |
+| `buy_credits` | Card (Stripe Checkout) or USDC on Base |
+| `reset_session` | Reset a stuck research session |
+
+The server's `tools/list` is the source of truth and may list more than this table.
 
 ---
 
 ## Pricing
 
-| What | Cost | Duration |
-|------|------|----------|
-| See which markets have edges firing | Free | — |
-| Snapshot: stats + trade levels on all active edges | $0.50 | 15 minutes |
-| Full audit trail on one edge | $1 | Permanent |
-| Full audit trail on every edge | $5 | 15 minutes |
-| Research your own ideas | ~$0.25 | Per query |
-| Autonomous discovery | ~$1 | Per idea |
+Use is charged for what it cost — the model's usage, with no surcharge. Nothing has a set price: a short question costs cents, a long test costs more.
 
-Sign up at [app.varrd.com](https://app.varrd.com) for $2 in free credits.
+| What | Cost |
+|------|------|
+| Your edges (every depth), your trading record, search, balance | Free |
+| Research and autonomous discovery | What the run cost |
+| Starter plan | $50/month, adds $20 of credit each month |
+| Pro plan | $300/month, adds $100 of credit each month |
+
+Sign up at [app.varrd.com](https://app.varrd.com) for $2 of free credit. A free account can buy credits and stays free.
 
 ---
 
