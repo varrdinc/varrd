@@ -6,8 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader
-
+from varrd import _codegen
 from varrd.models import HypothesisDetail
 
 from varrd.freqtrade.translator import (
@@ -37,12 +36,6 @@ def _sanitize_class_name(name: str, max_words: int = 4) -> str:
     return f"VARRD{class_name}"
 
 
-def _comment_wrap(text: str) -> str:
-    """Wrap multi-line text so every line is a Python comment."""
-    lines = text.strip().splitlines()
-    return "\n".join(f"# {line.rstrip()}" for line in lines)
-
-
 def generate_strategy(
     hypothesis: HypothesisDetail,
     strategy_name: str | None = None,
@@ -54,7 +47,7 @@ def generate_strategy(
 
     Args:
         hypothesis: HypothesisDetail from the varrd SDK.
-        strategy_name: Override for the strategy class name.
+        strategy_name: Override for the strategy class name. Must be a plain Python name.
         exchange: Freqtrade exchange name (default: binance).
         stake_currency: Quote currency (default: USDT).
         setup_code: VARRD setup_code if not on the hypothesis object.
@@ -64,6 +57,15 @@ def generate_strategy(
     Returns:
         (strategy_py_content, config_dict) — the .py file content and a
         matching Freqtrade config.json dict.
+
+    Raises:
+        ValueError: strategy_name is not a class name, or a stop, a target, the horizon or the
+            trade count is not a finite number.
+
+    The hypothesis's name, market, direction and explanation are text: they are written as
+    comments and quoted strings, and cannot become code. (With no strategy_name, the class is
+    named from the letters and digits of the hypothesis's name.) Its formula and the setup_code
+    are the strategy itself and are written in as code.
     """
     # --- Resolve fields ---
     market = hypothesis.market or ""
@@ -73,11 +75,13 @@ def generate_strategy(
     pair = varrd_market_to_pair(market, stake_currency)
     timeframe = varrd_timeframe_to_freqtrade(market)
 
-    sl_atr = hypothesis.stop_loss_atr
-    tp_atr = hypothesis.take_profit_atr
-    horizon = hypothesis.selected_horizon or 10
+    sl_atr = _codegen.number(hypothesis.stop_loss_atr, "stop_loss_atr")
+    tp_atr = _codegen.number(hypothesis.take_profit_atr, "take_profit_atr")
+    selected_horizon = _codegen.number(hypothesis.selected_horizon, "selected_horizon")
+    horizon = selected_horizon or 10
 
-    strategy_class = strategy_name or _sanitize_class_name(name)
+    # A class name the caller chose is used as given, so it has to be a name.
+    strategy_class = _codegen.class_name(strategy_name) if strategy_name else _sanitize_class_name(name)
 
     # --- Translate code ---
     indicators_code = ""
@@ -109,17 +113,16 @@ def generate_strategy(
     # Explanation: wrap every line in # comments
     explanation = hypothesis.explanation or ""
     if explanation:
-        explanation = _comment_wrap(explanation)
+        explanation = _codegen.comment_block(explanation)
 
     # Hypothesis name: first line only, ASCII-safe for the header
     header_name = name.split("\n")[0].strip()
     header_name = header_name.encode("ascii", "replace").decode("ascii")
 
     # --- Render template ---
-    env = Environment(
-        loader=FileSystemLoader(str(_TEMPLATE_DIR)),
-        keep_trailing_newline=True,
-    )
+    # The template writes each piece of text through the filter for where it lands
+    # (comment, docstring, pystr), so no text can end a comment or close a string.
+    env = _codegen.environment(_TEMPLATE_DIR)
     template = env.get_template("strategy_template.py")
 
     strategy_content = template.render(
@@ -134,11 +137,11 @@ def generate_strategy(
         sharpe=hypothesis.sharpe,
         ev_per_trade=hypothesis.ev_per_trade,
         profit_factor=hypothesis.profit_factor,
-        total_trades=hypothesis.total_trades,
+        total_trades=_codegen.number(hypothesis.total_trades, "total_trades"),
         risk_reward=hypothesis.risk_reward,
         stop_loss_atr=sl_atr,
         take_profit_atr=tp_atr,
-        selected_horizon=hypothesis.selected_horizon,
+        selected_horizon=selected_horizon,
         explanation=explanation,
         strategy_class=strategy_class,
         default_stoploss=default_stoploss,

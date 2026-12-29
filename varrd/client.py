@@ -33,11 +33,12 @@ import json
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import requests
 
-from varrd.auth import get_token, save_credentials
+from varrd._text import for_terminal
+from varrd.auth import CredentialsError, get_token, save_credentials
 from varrd.models import (
     BalanceResult,
     BuyCreditsResult,
@@ -71,6 +72,40 @@ class AuthError(VARRDError):
 
 class RateLimited(VARRDError):
     """Raised on rate limit (HTTP 429)."""
+
+
+_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str, int] | None:
+    """The server an address names, as (scheme, host, port), or None when it names no http(s) server.
+
+    Two addresses are the same server only when all three match: an http copy of an https
+    server is another server, and so is another port of the same host.
+    """
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:  # a port that is not a number, a broken IPv6 address
+        return None
+    scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
+    if scheme not in _PORTS or not host:
+        return None
+    return scheme, host, _PORTS[scheme] if port is None else port
+
+
+def _shown(origin: tuple[str, str, int] | None) -> str:
+    return "no web address" if origin is None else "{}://{}:{}".format(*origin)
+
+
+def _same_id(got: Any, sent: Any) -> bool:
+    """A JSON-RPC reply answers a request when it carries that request's id: the same value (and true is not 1)."""
+    return got == sent and isinstance(got, bool) == isinstance(sent, bool)
+
+
+def _one_word(text: str) -> bool:
+    """True for what a request can carry after "Bearer ": visible ASCII characters, and no space among them."""
+    return bool(text) and text.isascii() and text.isprintable() and " " not in text
 
 
 class VARRD:
@@ -237,6 +272,8 @@ class VARRD:
         Returns:
             BuyCreditsResult with a checkout link, a deposit address, or a confirmation.
         """
+        if isinstance(amount_cents, bool) or not isinstance(amount_cents, int) or amount_cents <= 0:
+            raise VARRDError(f"amount_cents must be a positive whole number of cents (500 is $5.00), got {amount_cents!r}. Nothing was sent.")
         args: dict[str, Any] = {"amount_cents": amount_cents}
         if payment_method:
             args["payment_method"] = payment_method
@@ -315,6 +352,8 @@ class VARRD:
 
         Each file's bytes are sent unchanged to a 10-minute upload link the
         server hands out. Nothing is retyped, parsed or summarized on the way.
+        They go only to the server this client was pointed at: a link to
+        another scheme, host or port is refused, and no redirect is followed.
         The server answers with the byte count and sha256 it received, and
         each receipt says whether they match the file on disk.
 
@@ -335,9 +374,21 @@ class VARRD:
         link = next((t for t in said.replace('"', " ").split() if "/api/data/link/" in t), "")
         if not link:
             raise VARRDError(said)  # the server's own sentence: no account behind the key, or no Risk on the plan
-        if urlsplit(link).netloc != urlsplit(self._base_url).netloc:
-            # A person's trade file goes to the server they pointed this client at, and nowhere else.
-            raise VARRDError(f"The upload link points at {urlsplit(link).netloc}, not {urlsplit(self._base_url).netloc}. Nothing was sent.")
+        # A person's trade file goes to the server they pointed this client at, and nowhere else: the same
+        # scheme, host and port (an http copy of an https server is another server), at the upload door.
+        target, home = _origin(link), _origin(self._base_url)
+        if target is None or target != home:
+            raise VARRDError(f"The upload link points at {_shown(target)}, not {_shown(home)}. Nothing was sent.")
+        there, here = urlsplit(link), urlsplit(self._base_url)
+        steps = unquote(there.path).replace("\\", "/").split("/")
+        if "/api/data/link/" not in there.path or ".." in steps:
+            # A path that climbs ("..", also written %2e%2e) ends somewhere else once the HTTP library or
+            # the server works it out.
+            raise VARRDError("The upload link is not an upload address on this server. Nothing was sent.")
+        # Only the link's path is used, and the address is built on the server this client was pointed at.
+        # A step of one dot goes nowhere (the full stop of the server's sentence, read as part of the link): left out.
+        path = "/".join(step for step in there.path.split("/") if step != ".")
+        door = urlunsplit((here.scheme, here.netloc, path.rstrip("/"), "", ""))
         out = []
         for p in files:
             digest, size = hashlib.sha256(), 0
@@ -347,18 +398,35 @@ class VARRD:
                     size += len(chunk)
             with p.open("rb") as f:
                 r = self._http.put(
-                    link.rstrip("/") + "/" + quote(p.name),
+                    door + "/" + quote(p.name),
                     data=f,
                     headers={"Content-Type": "application/octet-stream", "Content-Length": str(size)},
                     timeout=self._timeout,
+                    allow_redirects=False,  # a redirect would carry the file on to an address nobody checked
                 )
+            if 300 <= r.status_code < 400:
+                raise VARRDError(f"{p.name}: the server answered with a redirect (HTTP {r.status_code}). "
+                                 "A trade file is not sent on to another address.")
             try:
                 body = r.json()
             except (ValueError, requests.JSONDecodeError):
                 body = {}
-            if r.status_code != 200 or not body.get("files"):
+            if not isinstance(body, dict):
+                body = {}
+            listed = body.get("files")
+            if r.status_code != 200 or not isinstance(listed, list) or not listed:
                 raise VARRDError(f"{p.name}: {body.get('detail') or f'HTTP {r.status_code}'}")
-            receipt = UploadReceipt.model_validate(body["files"][0])
+            receipts = []
+            for one in listed:
+                try:
+                    receipts.append(UploadReceipt.model_validate(one))
+                except ValueError:
+                    pass  # an entry that is no receipt does not undo an upload that has one
+            if not receipts:
+                raise VARRDError(f"{p.name}: the server's receipt could not be read.")
+            # This file's receipt is the one with this file's byte count and sha256. If there is none,
+            # the first that could be read is shown, and it says the bytes did not match.
+            receipt = next((x for x in receipts if x.sha256 == digest.hexdigest() and x.bytes == size), receipts[0])
             receipt.matches = receipt.sha256 == digest.hexdigest() and receipt.bytes == size
             out.append(receipt)
         return out
@@ -411,12 +479,17 @@ class VARRD:
         if self._api_key:
             return self._api_key
 
-        token = get_token()
+        try:
+            token = get_token()
+        except CredentialsError as e:
+            # A token file is there and cannot be read. Going on as a stranger would start a new
+            # account and overwrite the old one's token, so the call stops here and says why.
+            raise VARRDError(str(e)) from None
         if token:
             return token
 
         # Auto-create: make a request with no auth, server creates anonymous agent
-        # and returns JWT in the response. We'll handle this in _initialize().
+        # and returns JWT in the response. _post() takes it from there.
         return ""
 
     def _next_id(self) -> int:
@@ -448,6 +521,7 @@ class VARRD:
                 headers=headers,
                 timeout=self._timeout,
                 stream=True,
+                allow_redirects=False,  # what is sent goes to this server, and is not passed on by a redirect
             )
 
             if r.status_code == 429 and attempt < max_retries:
@@ -458,21 +532,42 @@ class VARRD:
 
             break
 
+        if 300 <= r.status_code < 400:
+            moved = r.headers.get("Location") or "another address"
+            r.close()
+            raise VARRDError(f"{self._base_url}/mcp answered with a redirect (HTTP {r.status_code}) to {moved}. "
+                             "Nothing is sent on to another address. If the server has moved, point the client at it.")
+
         # The server names the MCP session on initialize; every later message carries it.
         self._mcp_session_id = r.headers.get("Mcp-Session-Id") or self._mcp_session_id
 
-        # Check for auto-created token in response headers
+        # The server makes a token only for a caller that sent none, and sends it with that call's answer.
+        # So a token is taken only then: never from an error, and never in place of one this client sent.
         new_token = r.headers.get("X-Varrd-Token")
-        if new_token and not self._api_key:
+        if new_token and not token and r.ok:
+            import sys
+            if not _one_word(new_token):
+                # A header folded over two lines has a line break in its value. Saved, such a token would
+                # make every later call fail, until the user cleared it by hand.
+                r.close()
+                raise VARRDError("The server sent a token that no request can carry (it is not one word of "
+                                 "plain characters). Nothing was saved.")
             self._api_key = new_token
             passkey = r.headers.get("X-Varrd-Passkey")
-            save_credentials(new_token, passkey)
+            try:
+                save_credentials(new_token, passkey)
+                where = "Saved to: ~/.varrd/credentials"
+            except OSError as e:
+                # The server has made the account by now, and shows its passkey once. So the passkey is
+                # shown below whatever went wrong here, and this run goes on with the token it was given.
+                where = f"It could not be saved to ~/.varrd/credentials ({for_terminal(e)}). Write it down now."
+                if not passkey:
+                    print(f"\n  The new VARRD token could not be saved ({for_terminal(e)}).\n", file=sys.stderr)
             if passkey:
-                import sys
                 print(
                     f"\n  VARRD account created.\n"
-                    f"  Your passkey: {passkey}\n"
-                    f"  Saved to: ~/.varrd/credentials\n"
+                    f"  Your passkey: {for_terminal(passkey)}\n"
+                    f"  {where}\n"
                     f"\n"
                     f"  Keep this passkey safe. To see your strategies in the\n"
                     f"  browser, go to app.varrd.com and link your agent using\n"
@@ -485,7 +580,7 @@ class VARRD:
 
         if "text/event-stream" in content_type:
             # SSE response — parse events, extract JSON-RPC result
-            data = self._parse_sse(r)
+            data = self._parse_sse(r, body.get("id"))
         else:
             # Standard JSON response
             try:
@@ -497,14 +592,17 @@ class VARRD:
         return r, data
 
     @staticmethod
-    def _parse_sse(response: requests.Response) -> dict | None:
+    def _parse_sse(response: requests.Response, want_id: Any = None) -> dict | None:
         """Parse SSE stream, extracting JSON-RPC result from message events.
 
         Ignores keepalive comments (lines starting with ':').
-        Tracks event types: 'progress' events are logged, 'message' events
+        Tracks event types: 'progress' events are passed over, 'message' events
         contain the final JSON-RPC result.
+
+        The answer is the message that carries the request's id (want_id). If the stream
+        holds none, its last message is returned as it is, so an error is still read.
         """
-        data = None
+        answer = last = None
         current_event = None
         for line in response.iter_lines(decode_unicode=True):
             if line.startswith("event: "):
@@ -513,14 +611,17 @@ class VARRD:
                 try:
                     parsed = json.loads(line[6:])
                     if current_event == "message" or current_event is None:
-                        data = parsed
+                        last = parsed
+                        if (want_id is not None and isinstance(parsed, dict) and "method" not in parsed
+                                and _same_id(parsed.get("id"), want_id)):
+                            answer = parsed
                     # progress events are informational — skip for now
                 except json.JSONDecodeError:
                     pass
                 current_event = None
             elif line == "":
                 current_event = None
-        return data
+        return answer if answer is not None else last
 
     def _initialize(self):
         """MCP handshake — initialize + notifications/initialized."""
@@ -571,9 +672,10 @@ class VARRD:
         """
         self._initialize()
 
+        req_id = self._next_id()
         r, data = self._post({
             "jsonrpc": "2.0",
-            "id": self._next_id(),
+            "id": req_id,
             "method": "tools/call",
             "params": {"name": name, "arguments": arguments},
         })
@@ -583,7 +685,7 @@ class VARRD:
         if r.status_code == 429:
             raise RateLimited("Rate limited. Wait and retry.")
 
-        if not data:
+        if not data or not isinstance(data, dict):
             raise VARRDError(f"HTTP {r.status_code}: No response data")
 
         # Check for JSON-RPC error
@@ -592,7 +694,19 @@ class VARRD:
             msg = err.get("message", str(err)) if isinstance(err, dict) else str(err)
             raise VARRDError(f"Server error: {msg}")
 
-        result = data.get("result", {})
+        # An error was raised above whatever id it carries: the server reports a request it could not
+        # read with no id at all. An answer is narrower. It comes with a success, carries this request's
+        # id, holds a result, and is not itself a request. Anything else (an HTTP error with a body of
+        # its own, a reply to another request, a request from the server) is said to be that, and no
+        # result is read from it.
+        result = data.get("result")
+        if not r.ok or "method" in data or not isinstance(result, dict) or not _same_id(data.get("id"), req_id):
+            if not r.ok and data.get("detail"):
+                raise VARRDError(f"HTTP {r.status_code}: {data['detail']}")
+            raise VARRDError(f"HTTP {r.status_code}: the reply is not an answer to this request (it carries id "
+                             f"{data.get('id')!r} and {'a' if isinstance(result, dict) else 'no'} result; "
+                             f"the request was {req_id}).")
+
         content = result.get("content", [])
         is_error = result.get("isError", False)
 
@@ -626,7 +740,7 @@ class VARRD:
         for pt in plain_texts:
             if pt.startswith("--- VARRD ACCOUNT"):
                 import sys
-                print(pt, file=sys.stderr)
+                print(for_terminal(pt), file=sys.stderr)
 
         # Check for 402 inside MCP result
         if isinstance(parsed, dict) and (
@@ -653,6 +767,7 @@ class VARRD:
                     f"{self._base_url}/mcp",
                     headers=headers,
                     timeout=10,
+                    allow_redirects=False,
                 )
             except Exception:
                 pass

@@ -36,5 +36,8 @@ jobs:
       - name: The research loop stops when a person has to choose (scripted answers)
         run: python tests/test_research_loop_local.py
 
+      - name: A link, a name or a reply from outside cannot be turned against the user (local stand-in server)
+        run: python tests/test_hardening_local.py
+
       - name: Check it against the live server
         run: python tests/test_live_server.py
