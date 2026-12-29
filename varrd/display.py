@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 
+from varrd._text import for_terminal
 from varrd.models import (
     BalanceResult,
     BriefingResult,
@@ -40,6 +42,40 @@ BOLD = _c("\033[1m")
 DIM = _c("\033[2m")
 RESET = _c("\033[0m")
 
+# The only escape codes this program means to print: the colours above, and only when colour is on.
+_OURS = tuple(code for code in (GREEN, RED, YELLOW, CYAN, MAGENTA, BOLD, DIM, RESET) if code)
+
+
+def for_screen(text: str, ours: tuple = _OURS) -> str:
+    """What is about to be printed, with every control character taken out except our own colour codes."""
+    if not ours:
+        return for_terminal(text)
+    pieces = re.split("(" + "|".join(re.escape(code) for code in ours) + ")", text)
+    return "".join(piece if i % 2 else for_terminal(piece) for i, piece in enumerate(pieces))
+
+
+class Screen:
+    """The terminal as a command line program should see it: a place that shows text.
+
+    A name, an error or a whole answer from the server is printed by many lines of this program.
+    A terminal also obeys what it is sent: an escape code can retitle the window, move the cursor
+    over what was printed before, or write to the clipboard. What a command prints, and the report
+    of an error it did not expect, pass through here on the way out, and only text gets past.
+    """
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def write(self, text):
+        return self._stream.write(for_screen(text))
+
+    def writelines(self, lines):
+        for line in lines:
+            self.write(line)
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -58,7 +94,8 @@ def _dollar(val: float | None) -> str:
 
 
 def _safe(text: str) -> str:
-    """Strip characters that break Windows terminals."""
+    """Text from somewhere else, ready to print: no control characters, and nothing this terminal cannot show."""
+    text = for_terminal(text)
     try:
         text.encode(sys.stdout.encoding or "utf-8")
         return text
@@ -227,7 +264,6 @@ def display_briefing(result: BriefingResult):
     print(f"\n  {BOLD}Market Briefing{RESET}  {DIM}{date_str} · {result.strong_count} strong edges{RESET}\n")
 
     # Render the news text — parse **Headline** Body and ↳ lines
-    import re
     paragraphs = result.news.split("\n\n")
     for para in paragraphs:
         para = para.strip()
@@ -238,9 +274,10 @@ def display_briefing(result: BriefingResult):
             print(f"  {DIM}{_safe(para)}{RESET}\n")
         else:
             # Bold inline headline: **Headline** rest of body
+            # Cleaned first, then made bold: cleaning it afterwards would take our own colour codes out too.
             rendered = re.sub(
                 r"\*\*(.+?)\*\*",
                 lambda m: f"{BOLD}{m.group(1)}{RESET}",
-                para,
+                _safe(para),
             )
-            print(f"  {_safe(rendered)}\n")
+            print(f"  {rendered}\n")

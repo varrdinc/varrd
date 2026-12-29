@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import io
 import sys
+import traceback
 
 # Force UTF-8 output on Windows (hypothesis names contain unicode)
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -36,6 +37,7 @@ from varrd.display import (
     display_reset,
     display_search,
     display_upload,
+    Screen,
     BOLD,
     DIM,
     GREEN,
@@ -274,20 +276,30 @@ def cmd_briefing(args):
 
 
 def cmd_auth(args):
-    from varrd.auth import get_credentials, clear_credentials, CREDENTIALS_FILE
+    from varrd.auth import CredentialsError, get_credentials, clear_credentials, CREDENTIALS_DIR, CREDENTIALS_FILE
 
     subcmd = getattr(args, "auth_command", None)
     if subcmd == "clear":
-        clear_credentials()
+        try:
+            clear_credentials()
+        except OSError as e:
+            # Something is there that this user cannot remove as a file: a folder in the file's place,
+            # a file of another user, a token left half saved. The error names which.
+            print(f"  {RED}The saved credentials in {CREDENTIALS_DIR} could not be removed ({e}). "
+                  f"Remove {CREDENTIALS_DIR} by hand, or move it away.{RESET}")
+            sys.exit(1)
         print(f"  {GREEN}Credentials cleared.{RESET}")
     else:
         # status
-        creds = get_credentials()
+        try:
+            creds = get_credentials()
+        except CredentialsError as e:
+            print(f"  {RED}{e}{RESET}")
+            sys.exit(1)
         if creds:
-            token = creds["token"]
-            masked = token[:16] + "..." if len(token) > 16 else token
+            # No part of the token is shown: a terminal is recorded, shared and pasted from.
             print(f"  {GREEN}Authenticated{RESET}")
-            print(f"  Token: {masked}")
+            print(f"  Token: saved, {len(creds['token'])} characters (not shown)")
             print(f"  File:  {CREDENTIALS_FILE}")
         else:
             print(f"  {YELLOW}No stored credentials.{RESET}")
@@ -470,8 +482,12 @@ def main():
 
     # First-run welcome (no credentials yet). On stderr: stdout is the command's answer, and for
     # `varrd mcp` it is the MCP stream itself, where one stray line breaks the client.
-    from varrd.auth import get_credentials
-    if not get_credentials() and args.command not in ("auth", "agent-instructions", "mcp"):
+    from varrd.auth import CredentialsError, get_credentials
+    try:
+        first_run = not get_credentials()
+    except CredentialsError:
+        first_run = False  # a token file is there; the command says what is wrong with it when it needs it
+    if first_run and args.command not in ("auth", "agent-instructions", "mcp"):
         print(f"\n  {BOLD}Welcome to VARRD!{RESET}", file=sys.stderr)
         print(f"  An account will be auto-created on your first API call.", file=sys.stderr)
         print(f"  Save your passkey when it appears — you'll need it to", file=sys.stderr)
@@ -495,7 +511,32 @@ def main():
         "mcp": cmd_mcp,
     }
 
-    cmd_map[args.command](args)
+    # What a command prints passes one place on its way to the terminal, where control characters are
+    # taken out (display.Screen). `varrd mcp` is not a terminal but a pipe between two programs: left as it is.
+    cleaned = args.command != "mcp"
+    before = sys.stdout, sys.stderr
+    if cleaned:
+        sys.stdout, sys.stderr = Screen(sys.stdout), Screen(sys.stderr)
+    try:
+        try:
+            cmd_map[args.command](args)
+        except Exception:
+            if not cleaned:
+                raise
+            # An error no command has words for. Python would report it after the real streams are back,
+            # and its report quotes the error, which can quote the server. So it is reported here, through
+            # the same place as everything else, with the exit code Python gives such an error.
+            traceback.print_exc()
+            sys.exit(1)
+    except KeyboardInterrupt as stop:
+        # Ctrl-C can land while an error is on its way to the screen. Python reports the interrupt after
+        # the real streams are back, and would report the error it cut short along with it, uncleaned.
+        # So the interrupt is reported alone: its own report holds no text from outside.
+        if cleaned:
+            stop.__cause__, stop.__suppress_context__ = None, True
+        raise
+    finally:
+        sys.stdout, sys.stderr = before
 
 
 if __name__ == "__main__":
